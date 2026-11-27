@@ -1,0 +1,104 @@
+# Schema
+
+> **Implementation status (Module 01):** Database connection pooling (`src/config/db.ts`) and error mapping for Mongoose `ValidationError`, `CastError`, and duplicate key `11000` (`src/middleware/errorHandler.ts`) are implemented. Domain collections below will be implemented incrementally across Modules 02–11.
+
+## Collections & Fields (Planned)
+
+### 1. `users` (`User`) — Module 02
+- `_id`: `ObjectId` (PK)
+- `name`: `String` (required)
+- `email`: `String` (required, unique, lowercase)
+- `passwordHash`: `String` (required, bcrypt)
+- `role`: `String` (`"manager" | "member"`, default `"member"`)
+- `createdAt`, `updatedAt`: `Date`
+
+### 2. `projects` (`Project`) — Module 03
+- `_id`: `ObjectId` (PK)
+- `key`: `String` (required, unique, uppercase short key e.g. `"PRJ"`)
+- `name`: `String` (required)
+- `description`: `String`
+- `owner`: `ObjectId` (FK -> `User`, required)
+- `archived`: `Boolean` (default `false`)
+- `createdAt`, `updatedAt`: `Date`
+
+### 3. `projectmembers` (`ProjectMember`) — Module 03
+- `_id`: `ObjectId` (PK)
+- `project`: `ObjectId` (FK -> `Project`, required)
+- `user`: `ObjectId` (FK -> `User`, required)
+- `joinedAt`: `Date`
+
+### 4. `tasks` (`Task`) — Module 04 & 05
+- `_id`: `ObjectId` (PK)
+- `project`: `ObjectId` (FK -> `Project`, required)
+- `title`: `String` (required)
+- `description`: `String`
+- `status`: `String` (`"Backlog" | "InProgress" | "InReview" | "Done" | "Blocked"`, default `"Backlog"`)
+- `preBlockedStatus`: `String | null` (`"InProgress" | "InReview" | null`, stores prior state when blocked)
+- `priority`: `String` (`"Low" | "Medium" | "High" | "Critical"`, default `"Medium"`)
+- `dueDate`: `Date | null`
+- `position`: `Number`
+- `createdAt`, `updatedAt`: `Date`
+
+### 5. `taskassignments` (`TaskAssignment`) — Module 06
+- `_id`: `ObjectId` (PK)
+- `task`: `ObjectId` (FK -> `Task`, required)
+- `user`: `ObjectId` (FK -> `User`, required)
+- `assignedAt`: `Date`
+
+### 6. `taskdependencies` (`TaskDependency`) — Module 04
+- `_id`: `ObjectId` (PK)
+- `task`: `ObjectId` (FK -> `Task`, the blocked task)
+- `blockedBy`: `ObjectId` (FK -> `Task`, the blocking task)
+
+### 7. `historyentries` (`HistoryEntry`) — Module 10
+- `_id`: `ObjectId` (PK)
+- `task`: `ObjectId` (FK -> `Task`, required)
+- `user`: `ObjectId` (FK -> `User`, actor)
+- `action`: `String` (`"created" | "status_change" | "field_change" | "assigned" | "unassigned" | "comment"`)
+- `field`: `String | null`
+- `oldValue`: `Mixed | null`
+- `newValue`: `Mixed | null`
+- `comment`: `String | null`
+- `createdAt`: `Date` (immutable)
+
+### 8. `alerts` (`Alert`) — Module 11
+- `_id`: `ObjectId` (PK)
+- `task`: `ObjectId` (FK -> `Task`, required)
+- `user`: `ObjectId` (FK -> `User`, required)
+- `dismissed`: `Boolean` (default `false`)
+- `dueDateSnapshot`: `Date` (due date when alert was generated)
+- `createdAt`: `Date`
+
+## One-to-Many vs Many-to-Many Relationships
+
+- **One-to-Many:**
+  - `Project` -> `Task` (each task belongs to exactly one project)
+  - `User` -> `Project` (project owner)
+  - `Task` -> `HistoryEntry` (chronological immutable audit log)
+  - `Task` -> `Alert` & `User` -> `Alert`
+- **Many-to-Many (modeled via explicit join collections):**
+  - `Project` <-> `User` via `ProjectMember`
+  - `Task` <-> `User` via `TaskAssignment`
+  - `Task` <-> `Task` (self-referential blocking graph) via `TaskDependency`
+
+## Database Constraints vs Application Constraints
+
+- **Enforced by MongoDB (indexes & schema):**
+  - Unique `User.email`, unique `Project.key`, compound unique `(project, user)` on `ProjectMember`, `(task, user)` on `TaskAssignment`, `(task, blockedBy)` on `TaskDependency`, required fields and enum values. These must be atomic to prevent race-condition duplicates.
+- **Enforced by Application Code (Express services):**
+  - Legal status transition state machine (`Backlog -> InProgress -> InReview -> Done`, plus `Blocked` / `Done -> Backlog`).
+  - Blocking check before moving a task to `Done` (cross-document lookup on `TaskDependency`).
+  - Membership check when assigning users to tasks & cascading unassignment when removing a project member.
+  - History immutability (no update or delete routes/service methods exposed).
+
+## Deliberate Denormalisation
+
+- `Task.preBlockedStatus`: Stored directly on `Task` rather than querying `HistoryEntry` on every unblock operation so unblocking is an O(1) atomic read/write.
+- `Alert.dueDateSnapshot`: Copied onto the `Alert` document so due-date changes reliably invalidate prior dismissals.
+
+## What Would Break First at 100x Data?
+
+1. **Unbounded `HistoryEntry` growth:** Loading a long-lived task's complete timeline without pagination would slow down task detail reads; cursor pagination and archival would be needed.
+2. **Global task search (`$regex` on title/description):** Regex scans degrade at 100x tasks without MongoDB text indexes or a dedicated search engine (e.g., Atlas Search).
+3. **Inline dashboard aggregations:** Computing 8-week completion charts and assignee counts on every page load would benefit from cached or pre-aggregated rollups.
+4. **On-demand alert generation:** Checking overdue tasks inline per request would need to shift to scheduled background workers.
