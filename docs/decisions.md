@@ -1,0 +1,33 @@
+# Decisions
+
+Log of technical decisions made during implementation. (Entries 1–4 captured during planning & Module 01; additional decisions and any reversals will be recorded as later modules progress.)
+
+## Decision 1 — Separate Repositories & Incremental Numbered Feature Branches
+
+- **Chose:** Two independent Git repositories (`/backend` for `task-track-api` and `/frontend` for the React SPA) with sequential numbered branches (`01_api_setup`, `02_api_auth`, ..., `01_ui_setup`, ...) merged into `main` after each module's tests pass.
+- **Rejected:** A single monorepo or committing everything directly to `main` in large batches.
+- **Why:** Keeps deployment pipelines clean (Render for API, Vercel for SPA), mirrors real production separation, and produces a clear, auditable incremental git history showing the exact order features were built and verified.
+
+## Decision 2 — Express 4 + TypeScript (`commonjs`) with Explicit `asyncHandler`
+
+- **Chose:** Express `4.21.2` with TypeScript targeting `commonjs` (`tsconfig.json` + separate `tsconfig.build.json`) and a typed `asyncHandler` wrapper (`src/utils/asyncHandler.ts`).
+- **Rejected:** Express 5 (newer wildcard routing changes and third-party `@types/*` friction) or plain JavaScript without compile-time checks.
+- **Why:** Express 4 + `commonjs` works with zero friction across `ts-jest`, `supertest`, `helmet`, `compression`, `morgan`, and Mongoose 8 while `strict: true` catches type issues early.
+
+## Decision 3 — Zod Startup Env Validation & Unified Error Envelope
+
+- **Chose:** Parse and validate all environment variables at startup using Zod (`src/config/env.ts`) and funnel all operational, validation, Mongoose, and unexpected errors through `AppError` + `errorHandler` (`{ success: false, error: { message, code, details? } }`).
+- **Rejected:** Reading `process.env.*` directly across files with silent `undefined` bugs and ad-hoc `res.status(...).json(...)` formatting per controller.
+- **Why:** Failing fast on misconfigured `MONGODB_URI` or `PORT` prevents subtle runtime bugs, and a single error middleware guarantees consistent API error payloads for the frontend.
+
+## Decision 4 — Decouple `createApp()` (`src/app.ts`) from Server Startup (`src/server.ts`)
+
+- **Chose:** Export a pure Express `app` / `createApp()` from `src/app.ts` without calling `connectDB()` or `app.listen()`, keeping DB connection and port binding isolated in `src/server.ts`.
+- **Rejected:** Connecting to MongoDB and calling `app.listen()` directly inside `app.ts`.
+- **Why:** Allows `supertest(app)` in Jest (`tests/health.test.ts`) to run HTTP middleware and route tests without port collisions or requiring a live MongoDB daemon during non-DB unit/smoke tests.
+
+## Decision 5 — (Pending)
+
+- **Chose:** TBD in Modules 02–11 (e.g. auth token strategy, MongoDB search/aggregation, or alert evaluation).
+- **Rejected:** TBD
+- **Why:** TBD

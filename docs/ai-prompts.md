@@ -1,0 +1,31 @@
+# AI Prompts
+
+Chronological log of prompts used, outputs produced, and corrections/adjustments made during development.
+
+## 1. Master Project Planning & Repository Breakdown
+
+### Prompt
+Requested a full breakdown plan for a MERN Project & Task Tracking assignment across separate `/frontend` and `/backend` repositories using incremental numbered branches (`01_api_feature`, `01_ui_feature`), including app architecture, MongoDB schema, module-by-module implementation plans, a progress tracker, and `SKILL.md` / `AGENT.md` helper files.
+
+### What you got
+- Complete master plan (`project-plan.md`) covering tech stack, architecture diagram, 8-collection MongoDB ER diagram and indexes, 12 backend modules, 11 frontend modules, pipeline, scope cuts, and risk register.
+- Progress tracker (`progress.md`) with goal coverage matrix and session log.
+- `SKILL.md` and `AGENT.md` configuration files in workspace root.
+
+### What you corrected
+- Confirmed `/backend` already existed as an initialized Git repo (`task-track-api`) on `main` with a `README.md`, and aligned Module 01 branching (`01_api_setup`) onto the existing repository rather than re-initializing.
+
+## 2. Module 01 Backend — `01_api_setup`
+
+### Prompt
+`Start Module 01 Backend`
+
+### What you got
+- Created branch `01_api_setup` from `main` in `/backend`.
+- Scaffolded `package.json`, `tsconfig.json`, `tsconfig.build.json`, `jest.config.js`, `.gitignore`, and `.env.example`.
+- Implemented `src/config/env.ts` (Zod env validation), `src/config/db.ts` (Mongoose connection pooling & status helper), `src/utils/AppError.ts`, `src/utils/asyncHandler.ts`, `src/middleware/errorHandler.ts` (404 + AppError + Zod + Mongoose + JSON error mapping), `src/controllers/health.controller.ts`, `src/routes/health.routes.ts`, `src/routes/index.ts`, `src/app.ts`, and `src/server.ts`.
+- Added 4 test suites (`tests/health.test.ts`, `tests/errorHandler.test.ts`, `tests/env.test.ts`, `tests/db.test.ts`) with 18 total tests.
+
+### What you corrected
+- **Shell chaining on Windows PowerShell:** Initial verification command used `&&`, which threw a parser error in Windows PowerShell 5.1; replaced with `; if ($LASTEXITCODE -eq 0) { ... }`.
+- **Sandbox network/socket constraints:** `npm install` (network access) and `supertest` integration tests in `tests/health.test.ts` (ephemeral loopback socket binding returning `connect EACCES 127.0.0.1:...`) could not execute inside the isolated sandbox; ran `typecheck` and `build` in the sandbox and executed `npm install` and `jest` outside the sandbox (`4 passed suites, 18/18 tests passing`).
