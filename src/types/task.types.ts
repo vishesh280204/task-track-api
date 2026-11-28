@@ -1,0 +1,46 @@
+import { PublicUser } from './auth.types';
+
+export type TaskStatus = 'Backlog' | 'InProgress' | 'InReview' | 'Done' | 'Blocked';
+export type PreBlockedStatus = 'InProgress' | 'InReview';
+export type TaskPriority = 'Low' | 'Medium' | 'High' | 'Critical';
+
+export interface TaskProjectSummary {
+  id: string;
+  key: string;
+  name: string;
+  archived: boolean;
+}
+
+export interface TaskBlockerSummary {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+}
+
+export interface TaskDTO {
+  id: string;
+  projectId: string;
+  project?: TaskProjectSummary;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  preBlockedStatus: PreBlockedStatus | null;
+  priority: TaskPriority;
+  dueDate: Date | null;
+  position: number;
+  blockedBy: TaskBlockerSummary[];
+  assignees: PublicUser[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface TaskDetailDTO extends TaskDTO {
+  blocking: TaskBlockerSummary[];
+}
+
+export interface TaskDependencyDTO {
+  id: string;
+  taskId: string;
+  blockedBy: TaskBlockerSummary;
+}
