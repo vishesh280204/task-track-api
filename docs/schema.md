@@ -1,6 +1,6 @@
 # Schema
 
-> **Implementation status (Module 03):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), and `projectmembers` (`ProjectMember`) are implemented. Remaining domain collections below will be implemented incrementally across Modules 04–11.
+> **Implementation status (Module 04):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), `projectmembers` (`ProjectMember`), `tasks` (`Task`), and `taskdependencies` (`TaskDependency`) are implemented. Remaining domain collections below will be implemented incrementally across Modules 06–11.
 
 ## Collections & Fields
 
@@ -28,17 +28,18 @@
 - `joinedAt`: `Date` (default `Date.now`)
 - Indexes: compound unique `{ project: 1, user: 1 }`, plus `{ user: 1 }`
 
-### 4. `tasks` (`Task`) — Module 04 & 05
+### 4. `tasks` (`Task`) — ✅ Implemented (Module 04; status rules in Module 05)
 - `_id`: `ObjectId` (PK)
 - `project`: `ObjectId` (FK -> `Project`, required)
-- `title`: `String` (required)
-- `description`: `String`
+- `title`: `String` (required, trimmed, min 2, max 200)
+- `description`: `String` (default `""`, trimmed, max 5000)
 - `status`: `String` (`"Backlog" | "InProgress" | "InReview" | "Done" | "Blocked"`, default `"Backlog"`)
-- `preBlockedStatus`: `String | null` (`"InProgress" | "InReview" | null`, stores prior state when blocked)
+- `preBlockedStatus`: `String | null` (`"InProgress" | "InReview" | null`, default `null`)
 - `priority`: `String` (`"Low" | "Medium" | "High" | "Critical"`, default `"Medium"`)
-- `dueDate`: `Date | null`
-- `position`: `Number`
-- `createdAt`, `updatedAt`: `Date`
+- `dueDate`: `Date | null` (default `null`)
+- `position`: `Number` (default `0`)
+- `createdAt`, `updatedAt`: `Date` (Mongoose `timestamps: true`)
+- Indexes: `{ project: 1, status: 1 }`, `{ dueDate: 1, status: 1 }`, `{ project: 1, position: 1, createdAt: -1 }`
 
 ### 5. `taskassignments` (`TaskAssignment`) — Module 06
 - `_id`: `ObjectId` (PK)
@@ -46,10 +47,11 @@
 - `user`: `ObjectId` (FK -> `User`, required)
 - `assignedAt`: `Date`
 
-### 6. `taskdependencies` (`TaskDependency`) — Module 04
+### 6. `taskdependencies` (`TaskDependency`) — ✅ Implemented (Module 04)
 - `_id`: `ObjectId` (PK)
-- `task`: `ObjectId` (FK -> `Task`, the blocked task)
-- `blockedBy`: `ObjectId` (FK -> `Task`, the blocking task)
+- `task`: `ObjectId` (FK -> `Task`, the blocked task, required)
+- `blockedBy`: `ObjectId` (FK -> `Task`, the blocking task, required)
+- Indexes: compound unique `{ task: 1, blockedBy: 1 }`, plus `{ blockedBy: 1 }`
 
 ### 7. `historyentries` (`HistoryEntry`) — Module 10
 - `_id`: `ObjectId` (PK)

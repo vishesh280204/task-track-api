@@ -3,11 +3,11 @@
 ## Moving Pieces and How They Talk
 
 1. **Frontend SPA (`/frontend`, planned):** React 18 + Vite + TypeScript single-page application using Tailwind CSS, shadcn/ui, TanStack Query, and Zustand. Communicates with the backend exclusively via HTTPS REST JSON endpoints under `/api/*` using `Authorization: Bearer <token>` headers.
-2. **Backend REST API (`/backend`, `task-track-api` — Modules 01–03 implemented):** Node.js + Express + TypeScript server structured in layers:
+2. **Backend REST API (`/backend`, `task-track-api` — Modules 01–04 implemented):** Node.js + Express + TypeScript server structured in layers:
    - `config/`: Zod environment variable validation (`env.ts`, including DB, CORS, and JWT secrets) and Mongoose connection management (`db.ts`)
-   - `routes/`, `validators/`, & `controllers/`: HTTP routing, Zod request validation (`validateBody`, `validateParams`, `validateQuery`), and request/response handling (`/api/health`, `/api/auth/*`, `/api/projects/*`, `/api/users`)
+   - `routes/`, `validators/`, & `controllers/`: HTTP routing, Zod request validation (`validateBody`, `validateParams`, `validateQuery`), and request/response handling (`/api/health`, `/api/auth/*`, `/api/projects/*`, `/api/tasks/*`, `/api/users`)
    - `middleware/`: Security headers (`helmet`), CORS (`cors`), gzip compression (`compression`), HTTP logging (`morgan`), JWT authentication (`authenticate`), role enforcement (`requireRole`), 404 forwarding (`notFoundHandler`), and unified error formatting (`errorHandler`)
-   - `services/` & `models/`: Business logic (`auth.service.ts`, `token.service.ts`, `project.service.ts`) and Mongoose schemas (`User.ts`, `Project.ts`, `ProjectMember.ts`; remaining domain models in Modules 04–11)
+   - `services/` & `models/`: Business logic (`auth.service.ts`, `token.service.ts`, `project.service.ts`, `task.service.ts`) and Mongoose schemas (`User.ts`, `Project.ts`, `ProjectMember.ts`, `Task.ts`, `TaskDependency.ts`; remaining domain models in Modules 06–11)
    - `utils/`: `AppError` operational error class and `asyncHandler` promise wrapper
 3. **Database (MongoDB):** Managed via Mongoose ODM (`maxPoolSize: 10`, `serverSelectionTimeoutMS: 5000`). All state persistence, indexing, and aggregations run against MongoDB collections.
 
