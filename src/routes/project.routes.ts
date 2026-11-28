@@ -12,6 +12,7 @@ import {
 } from '../controllers/project.controller';
 import { authenticate, requireRole } from '../middleware/auth';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
+import { projectTaskRoutes } from './task.routes';
 import {
   addMemberSchema,
   createProjectSchema,
@@ -71,5 +72,7 @@ router.delete(
   validateParams(projectMemberParamsSchema),
   removeProjectMember
 );
+
+router.use('/:projectId/tasks', projectTaskRoutes);
 
 export default router;
