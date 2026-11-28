@@ -25,7 +25,8 @@ Work is split into separate backend (`/backend`, `01_api_*` branches) and fronte
 |----------------|-----------|--------|--------|-------|
 | Master Planning & Architecture | — | ~15 min | Done | Created master plan, progress tracker, `SKILL.md`, `AGENT.md` |
 | `01_api_setup` | 30 min | ~15 min | Done | TS + Express scaffold, Zod env, Mongoose helper, error handler, `/api/health`, 18 tests passing |
-| `02_api_auth` – `12_api_seed_deploy` | ~9 hr | — | Pending | Scheduled next |
+| `02_api_auth` | 1 hr | ~15 min | Done | `User` model, bcrypt hashing, JWT access/refresh tokens, `/api/auth/*`, `authenticate` & `requireRole`, 38 tests passing |
+| `03_api_projects` – `12_api_seed_deploy` | ~8 hr | — | Pending | Scheduled next |
 | `01_ui_setup` – `11_ui_polish_deploy` | ~8 hr | — | Pending | After backend completion |
 
 ## What Was Cut When Running Short
