@@ -58,3 +58,18 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Verified in initial design that auto-adding `Project.owner` into `ProjectMember` would pollute member rosters when managers create projects they only oversee; kept `Project.owner` separate from `ProjectMember` and added `GET /api/users` so frontend pickers have a ready user lookup endpoint.
+
+## 5. Module 04 Backend — `04_api_tasks_crud`
+
+### Prompt
+`Start Module 04 Backend`
+
+### What you got
+- Created branch `04_api_tasks_crud` from `main` in `/backend`.
+- Added `Task` and `TaskDependency` Mongoose models (`src/models/Task.ts`, `src/models/TaskDependency.ts`), `src/types/task.types.ts`, and `src/validators/task.validator.ts`.
+- Implemented `src/services/task.service.ts`, `src/controllers/task.controller.ts`, and `src/routes/task.routes.ts` (exporting `projectTaskRoutes` with `mergeParams: true` mounted under `/api/projects/:projectId/tasks`, plus `/api/tasks/:id` CRUD, manager-only deletion, and same-project dependency management).
+- Added integration tests in `tests/tasks.test.ts` covering creation defaults, project-scoping, archived-project task preservation, field updates without lifecycle bypass, manager-only delete with dependency cleanup, and blocking dependency rules.
+- Ran `typecheck`, `build`, and `jest --runInBand` cleanly in sandbox: all 8 suites (57/57 tests) passed.
+
+### What you corrected
+- Verified test run logs carefully (`tests/tasks.test.ts` added 9 tests bringing total from 48 to 57 across 8 suites) and ensured `PUT /api/tasks/:id` strips/ignores `status` so Module 05's lifecycle transitions remain the sole state-transition path.

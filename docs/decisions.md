@@ -43,3 +43,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Keeping `Project.owner` (accountable lead metadata) distinct from the `ProjectMember` join collection, while granting managers portfolio-wide visibility and restricting regular members to projects where they hold a `ProjectMember` record.
 - **Rejected:** Automatically adding every project's `owner` into `ProjectMember` upon project creation.
 - **Why:** A manager creating multiple client projects for administrative oversight should not automatically appear as an active project member/task assignee on every project unless explicitly added. Keeping the two concepts separate keeps project membership rosters explicit and predictable.
+
+## Decision 8 — Separate `TaskDependency` Collection & Strict Same-Project / No-Direct-Cycle Guards
+
+- **Chose:** Modeling blocking task links in a dedicated `TaskDependency` collection (`{ task, blockedBy }`), mounting project-scoped creation/listing via Express `mergeParams` (`/:projectId/tasks`) alongside `/api/tasks/:id`, and enforcing same-project checks, self-block rejection, and direct 2-node reverse-cycle rejection in `task.service.ts`.
+- **Rejected:** Embedding `blockedBy: ObjectId[]` directly inside the `Task` schema without reverse-lookup indexing.
+- **Why:** A dedicated collection makes both directions (`blockedBy` and `blocking`) clean to query and index, simplifies cleanup when a task is deleted, and isolates `status` changes from `PUT /api/tasks/:id` so Module 05's lifecycle state machine cannot be bypassed.
