@@ -37,3 +37,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Pure-JavaScript `bcryptjs` for password hashing and `mongodb-memory-server` in Jest for running auth/model integration tests against a real in-memory MongoDB engine.
 - **Rejected:** Native `bcrypt` (which can fail compilation on Windows without C++ build tools) and mocking Mongoose `Model` methods for auth integration tests.
 - **Why:** Guarantees zero native build friction across Windows development and Render Linux deployment while verifying actual Mongoose pre-save hooks, `select: false` password hiding, and unique email constraints in automated tests.
+
+## Decision 7 — Keep `Project.owner` Separate from `ProjectMember` Roster
+
+- **Chose:** Keeping `Project.owner` (accountable lead metadata) distinct from the `ProjectMember` join collection, while granting managers portfolio-wide visibility and restricting regular members to projects where they hold a `ProjectMember` record.
+- **Rejected:** Automatically adding every project's `owner` into `ProjectMember` upon project creation.
+- **Why:** A manager creating multiple client projects for administrative oversight should not automatically appear as an active project member/task assignee on every project unless explicitly added. Keeping the two concepts separate keeps project membership rosters explicit and predictable.

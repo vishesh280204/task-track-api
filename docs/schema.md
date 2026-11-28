@@ -1,6 +1,6 @@
 # Schema
 
-> **Implementation status (Module 02):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), and the `users` (`User`) collection (`src/models/User.ts`) are implemented. Remaining domain collections below will be implemented incrementally across Modules 03–11.
+> **Implementation status (Module 03):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), and `projectmembers` (`ProjectMember`) are implemented. Remaining domain collections below will be implemented incrementally across Modules 04–11.
 
 ## Collections & Fields
 
@@ -12,20 +12,21 @@
 - `role`: `String` (`"manager" | "member"`, default `"member"`)
 - `createdAt`, `updatedAt`: `Date` (Mongoose `timestamps: true`)
 
-### 2. `projects` (`Project`) — Module 03
+### 2. `projects` (`Project`) — ✅ Implemented (Module 03)
 - `_id`: `ObjectId` (PK)
-- `key`: `String` (required, unique, uppercase short key e.g. `"PRJ"`)
-- `name`: `String` (required)
-- `description`: `String`
+- `key`: `String` (required, unique index, uppercase trimmed, `/^[A-Z][A-Z0-9]{1,9}$/`)
+- `name`: `String` (required, trimmed, min 2, max 120)
+- `description`: `String` (default `""`, trimmed, max 2000)
 - `owner`: `ObjectId` (FK -> `User`, required)
-- `archived`: `Boolean` (default `false`)
-- `createdAt`, `updatedAt`: `Date`
+- `archived`: `Boolean` (default `false`, indexed `{ archived: 1 }`)
+- `createdAt`, `updatedAt`: `Date` (Mongoose `timestamps: true`)
 
-### 3. `projectmembers` (`ProjectMember`) — Module 03
+### 3. `projectmembers` (`ProjectMember`) — ✅ Implemented (Module 03)
 - `_id`: `ObjectId` (PK)
 - `project`: `ObjectId` (FK -> `Project`, required)
 - `user`: `ObjectId` (FK -> `User`, required)
-- `joinedAt`: `Date`
+- `joinedAt`: `Date` (default `Date.now`)
+- Indexes: compound unique `{ project: 1, user: 1 }`, plus `{ user: 1 }`
 
 ### 4. `tasks` (`Task`) — Module 04 & 05
 - `_id`: `ObjectId` (PK)

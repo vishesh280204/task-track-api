@@ -43,3 +43,18 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - **`mongodb-memory-server` first-run download timeout:** Because `npm install` skipped the package `postinstall` script, the first `jest --runInBand` run had to download the ~77.5 MB `mongod` Windows binary during `beforeAll`, exceeding Jest's 60s timeout and stalling. Verified the binary finished caching into `%USERPROFILE%\.cache\mongodb-binaries\mongod-x64-win32-8.2.6.exe`, cancelled the stuck run, and re-ran Jest — all 6 suites (38/38 tests) passed in 23.56s.
+
+## 4. Module 03 Backend — `03_api_projects`
+
+### Prompt
+`Start Module 03 Backend`
+
+### What you got
+- Created branch `03_api_projects` from `main` in `/backend`.
+- Added `Project` and `ProjectMember` Mongoose models (`src/models/Project.ts`, `src/models/ProjectMember.ts`) with uppercase key normalization, `archived` index, and compound unique `(project, user)` membership index.
+- Extended `src/middleware/validate.ts` with `validateParams`, `validateQuery`, and `objectIdSchema`.
+- Implemented `src/types/project.types.ts`, `src/validators/project.validator.ts`, `src/services/project.service.ts` (including `assertProjectAccess`, `getMemberProjectIds`, `isProjectMember`, and a task-unassignment cascade hook stub for Module 06), `src/controllers/project.controller.ts`, `src/routes/project.routes.ts`, plus `GET /api/users` (`src/controllers/user.controller.ts`, `src/routes/user.routes.ts`).
+- Added comprehensive integration tests in `tests/projects.test.ts`; `typecheck`, `build`, and all 7 Jest suites (48/48 tests) passed cleanly inside the sandbox using the cached MongoDB binary.
+
+### What you corrected
+- Verified in initial design that auto-adding `Project.owner` into `ProjectMember` would pollute member rosters when managers create projects they only oversee; kept `Project.owner` separate from `ProjectMember` and added `GET /api/users` so frontend pickers have a ready user lookup endpoint.
