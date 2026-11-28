@@ -2,12 +2,12 @@
 
 ## Moving Pieces and How They Talk
 
-1. **Frontend SPA (`/frontend`, planned):** React 18 + Vite + TypeScript single-page application using Tailwind CSS, shadcn/ui, TanStack Query, and Zustand. Communicates with the backend exclusively via HTTPS REST JSON endpoints under `/api/*` using `Authorization: Bearer <token>` headers (added in Module 02).
-2. **Backend REST API (`/backend`, `task-track-api` — Module 01 implemented):** Node.js + Express + TypeScript server structured in layers:
-   - `config/`: Zod environment variable validation (`env.ts`) and Mongoose connection management (`db.ts`)
-   - `routes/` & `controllers/`: HTTP routing and request/response handling
-   - `middleware/`: Security headers (`helmet`), CORS (`cors`), gzip compression (`compression`), HTTP logging (`morgan`), 404 forwarding (`notFoundHandler`), and unified error formatting (`errorHandler`)
-   - `services/` & `models/`: Business logic and Mongoose schemas (to be populated in Modules 02–11)
+1. **Frontend SPA (`/frontend`, planned):** React 18 + Vite + TypeScript single-page application using Tailwind CSS, shadcn/ui, TanStack Query, and Zustand. Communicates with the backend exclusively via HTTPS REST JSON endpoints under `/api/*` using `Authorization: Bearer <token>` headers.
+2. **Backend REST API (`/backend`, `task-track-api` — Modules 01–02 implemented):** Node.js + Express + TypeScript server structured in layers:
+   - `config/`: Zod environment variable validation (`env.ts`, including DB, CORS, and JWT secrets) and Mongoose connection management (`db.ts`)
+   - `routes/`, `validators/`, & `controllers/`: HTTP routing, Zod request body validation (`validateBody`), and request/response handling (`/api/health`, `/api/auth/*`)
+   - `middleware/`: Security headers (`helmet`), CORS (`cors`), gzip compression (`compression`), HTTP logging (`morgan`), JWT authentication (`authenticate`), role enforcement (`requireRole`), 404 forwarding (`notFoundHandler`), and unified error formatting (`errorHandler`)
+   - `services/` & `models/`: Business logic (`auth.service.ts`, `token.service.ts`) and Mongoose schemas (`User.ts`; remaining domain models in Modules 03–11)
    - `utils/`: `AppError` operational error class and `asyncHandler` promise wrapper
 3. **Database (MongoDB):** Managed via Mongoose ODM (`maxPoolSize: 10`, `serverSelectionTimeoutMS: 5000`). All state persistence, indexing, and aggregations run against MongoDB collections.
 
@@ -21,13 +21,12 @@
 
 ## Representative Request Path (End to End)
 
-### Currently Implemented — `GET /api/health`
-1. Client sends `GET /api/health`.
-2. Express middleware chain runs in order: `helmet()` -> `cors()` -> `compression()` -> `morgan()` (non-test) -> `express.json()` -> `express.urlencoded()`.
-3. `/api` router delegates `/health` to `healthRoutes` -> `health.controller.ts#getHealth`.
-4. `getHealth` reads `env.NODE_ENV`, `process.uptime()`, and `getDatabaseStatus()` (mapping `mongoose.connection.readyState` 0–3 to `disconnected | connected | connecting | disconnecting`).
-5. Controller responds `200 OK` with `{ success: true, data: { status: "ok", timestamp, uptime, environment, database: { status } } }`.
-6. Unknown paths fall through to `notFoundHandler`, which constructs `AppError.notFound(...)` and passes it to `errorHandler`, returning `404` `{ success: false, error: { message, code: "NOT_FOUND" } }`.
+### Currently Implemented — `GET /api/auth/me` (Authenticated Profile Lookup)
+1. Client sends `GET /api/auth/me` with `Authorization: Bearer <accessToken>`.
+2. Express runs security/parsing middleware (`helmet`, `cors`, `compression`, `express.json`).
+3. `authRoutes` executes `authenticate` (`src/middleware/auth.ts`), which extracts the Bearer token, calls `verifyAccessToken()` (`src/services/token.service.ts`) verifying signature and `type === 'access'`, and loads the live user record from MongoDB via `User.findById(payload.sub)`.
+4. `authenticate` attaches `{ id, name, email, role }` to `req.user` (and downstream routes using `requireRole('manager')` reject non-managers with `403 FORBIDDEN`).
+5. `auth.controller.ts#getMe` calls `authService.getCurrentUser(req.user.id)` and returns `200 OK` with `{ success: true, data: { user } }` (never exposing `passwordHash`).
 
 ### Target Domain Request Path (Planned — Module 05: Move Task to Done)
 1. User clicks "Move to Done" -> React sends `PATCH /api/tasks/:id/status` with `{ status: "Done" }`.

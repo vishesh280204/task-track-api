@@ -26,8 +26,14 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Rejected:** Connecting to MongoDB and calling `app.listen()` directly inside `app.ts`.
 - **Why:** Allows `supertest(app)` in Jest (`tests/health.test.ts`) to run HTTP middleware and route tests without port collisions or requiring a live MongoDB daemon during non-DB unit/smoke tests.
 
-## Decision 5 — (Pending)
+## Decision 5 — Restrict Public Registration to `member` & Dual-Secret Access/Refresh JWTs
 
-- **Chose:** TBD in Modules 02–11 (e.g. auth token strategy, MongoDB search/aggregation, or alert evaluation).
-- **Rejected:** TBD
-- **Why:** TBD
+- **Chose:** Restricting `POST /api/auth/register` to the `member` role (rejecting `role: "manager"` with `403 Forbidden`), issuing separate access and refresh JWTs signed with distinct secrets (`JWT_SECRET` vs `JWT_REFRESH_SECRET`) and explicit `type: "access" | "refresh"` claims, and querying `User.findById` inside `authenticate`.
+- **Rejected:** Allowing clients to self-select `role: "manager"` on signup, sharing one JWT secret across token types, or trusting stateless JWT role claims without verifying user existence in MongoDB.
+- **Why:** Prevents privilege escalation during self-registration, stops refresh tokens from being replayed as Bearer access tokens, and ensures deleted accounts or role updates are enforced immediately on the server.
+
+## Decision 6 — `bcryptjs` + `mongodb-memory-server` for Portable Hashing and Real-DB Integration Tests
+
+- **Chose:** Pure-JavaScript `bcryptjs` for password hashing and `mongodb-memory-server` in Jest for running auth/model integration tests against a real in-memory MongoDB engine.
+- **Rejected:** Native `bcrypt` (which can fail compilation on Windows without C++ build tools) and mocking Mongoose `Model` methods for auth integration tests.
+- **Why:** Guarantees zero native build friction across Windows development and Render Linux deployment while verifying actual Mongoose pre-save hooks, `select: false` password hiding, and unique email constraints in automated tests.

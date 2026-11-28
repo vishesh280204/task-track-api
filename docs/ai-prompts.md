@@ -29,3 +29,17 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 ### What you corrected
 - **Shell chaining on Windows PowerShell:** Initial verification command used `&&`, which threw a parser error in Windows PowerShell 5.1; replaced with `; if ($LASTEXITCODE -eq 0) { ... }`.
 - **Sandbox network/socket constraints:** `npm install` (network access) and `supertest` integration tests in `tests/health.test.ts` (ephemeral loopback socket binding returning `connect EACCES 127.0.0.1:...`) could not execute inside the isolated sandbox; ran `typecheck` and `build` in the sandbox and executed `npm install` and `jest` outside the sandbox (`4 passed suites, 18/18 tests passing`).
+
+## 3. Module 02 Backend — `02_api_auth`
+
+### Prompt
+`Start Module 02 Backend`
+
+### What you got
+- Created branch `02_api_auth` from `main` in `/backend`.
+- Installed `bcryptjs`, `jsonwebtoken`, `@types/bcryptjs`, `@types/jsonwebtoken`, and `mongodb-memory-server`.
+- Added Zod JWT config validation in `src/config/env.ts`, `User` model (`src/models/User.ts`), `token.service.ts`, `auth.service.ts`, `auth.validator.ts`, `validate.ts`, `auth.ts` (`authenticate`, `requireRole`), `auth.controller.ts`, and `auth.routes.ts` mounted at `/api/auth`.
+- Added `tests/helpers/dbMemory.ts`, `tests/auth.test.ts`, and `tests/authMiddleware.test.ts`, expanding the suite to 6 test suites / 38 tests.
+
+### What you corrected
+- **`mongodb-memory-server` first-run download timeout:** Because `npm install` skipped the package `postinstall` script, the first `jest --runInBand` run had to download the ~77.5 MB `mongod` Windows binary during `beforeAll`, exceeding Jest's 60s timeout and stalling. Verified the binary finished caching into `%USERPROFILE%\.cache\mongodb-binaries\mongod-x64-win32-8.2.6.exe`, cancelled the stuck run, and re-ran Jest — all 6 suites (38/38 tests) passed in 23.56s.

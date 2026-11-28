@@ -15,6 +15,17 @@ const envSchema = z.object({
       { message: 'MONGODB_URI must start with mongodb:// or mongodb+srv://' }
     ),
   CORS_ORIGIN: z.string().trim().min(1).default('http://localhost:5173'),
+  JWT_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'JWT_SECRET must be at least 16 characters'),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'JWT_REFRESH_SECRET must be at least 16 characters'),
+  JWT_ACCESS_EXPIRES_IN: z.string().trim().min(1).default('15m'),
+  JWT_REFRESH_EXPIRES_IN: z.string().trim().min(1).default('7d'),
+  BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
 });
 
 export type EnvConfig = z.infer<typeof envSchema> & {

@@ -1,16 +1,16 @@
 # Schema
 
-> **Implementation status (Module 01):** Database connection pooling (`src/config/db.ts`) and error mapping for Mongoose `ValidationError`, `CastError`, and duplicate key `11000` (`src/middleware/errorHandler.ts`) are implemented. Domain collections below will be implemented incrementally across Modules 02–11.
+> **Implementation status (Module 02):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), and the `users` (`User`) collection (`src/models/User.ts`) are implemented. Remaining domain collections below will be implemented incrementally across Modules 03–11.
 
-## Collections & Fields (Planned)
+## Collections & Fields
 
-### 1. `users` (`User`) — Module 02
+### 1. `users` (`User`) — ✅ Implemented (Module 02)
 - `_id`: `ObjectId` (PK)
-- `name`: `String` (required)
-- `email`: `String` (required, unique, lowercase)
-- `passwordHash`: `String` (required, bcrypt)
+- `name`: `String` (required, trimmed, min 2, max 80)
+- `email`: `String` (required, unique index, lowercase, trimmed)
+- `passwordHash`: `String` (required, `select: false`, hashed via `bcryptjs` pre-save hook)
 - `role`: `String` (`"manager" | "member"`, default `"member"`)
-- `createdAt`, `updatedAt`: `Date`
+- `createdAt`, `updatedAt`: `Date` (Mongoose `timestamps: true`)
 
 ### 2. `projects` (`Project`) — Module 03
 - `_id`: `ObjectId` (PK)
