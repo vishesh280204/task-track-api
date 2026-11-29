@@ -36,6 +36,19 @@ export const taskDependencyParamsSchema = z.object({
   blockerId: objectIdSchema,
 });
 
+export const taskAssigneeParamsSchema = z.object({
+  id: objectIdSchema,
+  userId: objectIdSchema,
+});
+
+export const assignTaskUserSchema = z.object({
+  userId: objectIdSchema,
+});
+
+export const myTasksQuerySchema = z.object({
+  includeArchived: z.enum(['true', 'false']).optional(),
+});
+
 export const createTaskSchema = z.object({
   title: z
     .string({ required_error: 'Task title is required' })
@@ -85,3 +98,5 @@ export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 export type AddDependencyInput = z.infer<typeof addDependencySchema>;
 export type UpdateTaskStatusInput = z.infer<typeof updateTaskStatusSchema>;
+export type AssignTaskUserInput = z.infer<typeof assignTaskUserSchema>;
+export type MyTasksQuery = z.infer<typeof myTasksQuerySchema>;
