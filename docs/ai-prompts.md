@@ -165,3 +165,20 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Caught initial `tsc --noEmit` mismatches (`AppError.forbidden` single-argument signature and missing `updatedAt` in the `PublicUser` fallback) and structured `history.service.ts` as a leaf service so `project.service.ts` and `task.service.ts` avoid circular imports.
+
+---
+
+## 12. Module 11 Backend — `11_api_alerts`
+
+### Prompt given
+> Start Module 11 Backend
+
+### What we built
+- Created branch `11_api_alerts` from `main` in `/backend`.
+- Added `src/types/alert.types.ts`, `src/models/Alert.ts` (`{ task: 1, user: 1 }` unique and `{ user: 1, dismissed: 1 }` indexes, `dueDateSnapshot`), `src/validators/alert.validator.ts`, and `src/services/alert.service.ts` (`listUserAlerts`, `getUserAlertCount`, `dismissAlert`).
+- Added `src/controllers/alert.controller.ts` and `src/routes/alert.routes.ts` (`GET /api/alerts`, `GET /api/alerts/count`, `PATCH /api/alerts/:id/dismiss`) mounted under `/api/alerts` in `src/routes/index.ts`.
+- Wired `Alert.deleteMany` into `task.service.ts#applyTaskFieldUpdates` (re-triggering dismissed alerts when `dueDate` changes via single or bulk edits), `deleteTask`, `unassignUserFromTaskDocument`, and `project.service.ts#cascadeUnassignFromProjectTasks`.
+- Added integration tests in `tests/alerts.test.ts`; `typecheck`, `build`, and all 15 Jest suites (98/98 tests) passed.
+
+### What you corrected
+- Switched `applyTaskFieldUpdates` from `input.dueDate!` to `input.dueDate ?? null` for nullable `dueDate` clearing and used atomic `Alert.bulkWrite` `$setOnInsert` upserts so concurrent `/api/alerts` + `/api/alerts/count` requests never collide on the `{ task, user }` unique index.

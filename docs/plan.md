@@ -34,7 +34,8 @@ Work is split into separate backend (`/backend`, `01_api_*` branches) and fronte
 | `08_api_bulk_ops` | 1 hr | ~8 min | Done | Independent per-task bulk `status`/`assign`/`unassign`/`dueDate` (`PATCH /api/tasks/bulk`) + CSV export (`GET /api/tasks/export`), 86 tests passing |
 | `09_api_dashboard` | 1 hr | ~10 min | Done | MongoDB `$facet` + `TaskAssignment` aggregations (`GET /api/dashboard`), ISO-8601 weekly completions, zero-filled project members, 90 tests passing |
 | `10_api_history` | 1 hr | ~10 min | Done | Immutable `HistoryEntry` model, audit logging across all task mutations + cascades, `GET /api/tasks/:id/history`, `POST /api/tasks/:id/comments`, 95 tests passing |
-| `11_api_alerts` – `12_api_seed_deploy` | ~1 hr | — | Pending | Scheduled next |
+| `11_api_alerts` | 45 min | ~10 min | Done | `Alert` model, atomic upsert sync (`GET /api/alerts`, `GET /api/alerts/count`), owner/assignee-scoped `PATCH /api/alerts/:id/dismiss`, due-date re-trigger, 98 tests passing |
+| `12_api_seed_deploy` | 30 min | — | Pending | Final backend module (`seed.ts` + Render deployment config) |
 | `01_ui_setup` – `11_ui_polish_deploy` | ~8 hr | — | Pending | After backend completion |
 
 ## What Was Cut When Running Short

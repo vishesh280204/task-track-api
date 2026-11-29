@@ -1,6 +1,6 @@
 # Schema
 
-> **Implementation status (Module 10):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), `projectmembers` (`ProjectMember`), `tasks` (`Task`), `taskassignments` (`TaskAssignment`), `taskdependencies` (`TaskDependency`), and immutable `historyentries` (`HistoryEntry`) are implemented. Remaining domain collection (`Alert`) will be implemented in Module 11.
+> **Implementation status (Module 11):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), and all 8 core domain collections — `users` (`User`), `projects` (`Project`), `projectmembers` (`ProjectMember`), `tasks` (`Task`), `taskassignments` (`TaskAssignment`), `taskdependencies` (`TaskDependency`), immutable `historyentries` (`HistoryEntry`), and `alerts` (`Alert`) — are implemented.
 
 ## Collections & Fields
 
@@ -67,13 +67,14 @@
 - `createdAt`: `Date` (immutable, no `updatedAt`)
 - Index: `{ task: 1, createdAt: 1 }` plus schema `pre` hooks blocking non-new `save`, `update*`, `replaceOne`, `delete*`, and `findOneAnd*`
 
-### 8. `alerts` (`Alert`) — Module 11
+### 8. `alerts` (`Alert`) — ✅ Implemented (Module 11)
 - `_id`: `ObjectId` (PK)
 - `task`: `ObjectId` (FK -> `Task`, required)
 - `user`: `ObjectId` (FK -> `User`, required)
 - `dismissed`: `Boolean` (default `false`)
-- `dueDateSnapshot`: `Date` (due date when alert was generated)
-- `createdAt`: `Date`
+- `dueDateSnapshot`: `Date` (due date when alert was generated, required)
+- `createdAt`: `Date` (default `Date.now`)
+- Indexes: compound unique `{ task: 1, user: 1 }`, plus `{ user: 1, dismissed: 1 }`
 
 ## One-to-Many vs Many-to-Many Relationships
 
