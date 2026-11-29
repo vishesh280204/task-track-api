@@ -6,6 +6,7 @@ import {
   AddDependencyInput,
   CreateTaskInput,
   UpdateTaskInput,
+  UpdateTaskStatusInput,
 } from '../validators/task.validator';
 
 export const createTask = asyncHandler(
@@ -62,6 +63,26 @@ export const updateTask = asyncHandler(
 
     const input = req.body as UpdateTaskInput;
     const task = await taskService.updateTask(req.params.id, input, req.user);
+
+    res.status(200).json({
+      success: true,
+      data: { task },
+    });
+  }
+);
+
+export const updateTaskStatus = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const { status } = req.body as UpdateTaskStatusInput;
+    const task = await taskService.transitionTaskStatus(
+      req.params.id,
+      status,
+      req.user
+    );
 
     res.status(200).json({
       success: true,
