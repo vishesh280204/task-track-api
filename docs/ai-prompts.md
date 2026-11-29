@@ -130,3 +130,21 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Mounted `/export` and `/bulk` before `/:id` in `src/routes/task.routes.ts` so Express does not match `"export"` or `"bulk"` against `validateParams(taskIdParamSchema)`, and escaped spreadsheet formula prefixes (`=`, `+`, `-`, `@`) in `escapeCsvCell`.
+
+---
+
+## 10. Module 09 Backend — `09_api_dashboard`
+
+### Prompt given
+> Start Module 09 Backend
+
+### What we built
+- Created branch `09_api_dashboard` from `main` in `/backend`.
+- Reused and exported `resolveVisibleProjectIds` from `src/services/taskQuery.service.ts` to enforce manager/member visibility, default archived-project exclusion, `?includeArchived=true`, and optional `?project=<id>` scoping.
+- Added `DashboardStatsDTO` types (`src/types/dashboard.types.ts`) and Zod `dashboardQuerySchema` (`src/validators/dashboard.validator.ts`).
+- Implemented `src/services/dashboard.service.ts` (`getDashboardStats`, plus pure UTC ISO-week helpers `getIsoWeekStart`, `formatIsoWeekKey`, `buildLastWeekBuckets`) using `Task.aggregate` `$facet` (headline counts, `byStatus`, `weeklyCompletions`) and `TaskAssignment.aggregate` combined with `ProjectMember.distinct('user')` (zero-filled `byAssignee`).
+- Added `src/controllers/dashboard.controller.ts` and `src/routes/dashboard.routes.ts` (`GET /api/dashboard`), mounted in `src/routes/index.ts`.
+- Added unit and integration tests in `tests/dashboard.test.ts`; `typecheck`, `build`, and all 13 Jest suites (90/90 tests) passed.
+
+### What you corrected
+- Zero-filled all 5 workflow statuses in `byStatus`, all 8 UTC ISO weeks (`YYYY-Www`) in `weeklyCompletions`, and idle `ProjectMember` users in `byAssignee` cleanly when no tasks or assignments match.

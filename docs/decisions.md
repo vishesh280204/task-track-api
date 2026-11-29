@@ -73,3 +73,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Validating `PATCH /api/tasks/bulk` with a Zod discriminated union on `action` (`status | assign | unassign | dueDate`), isolating each `taskId` inside its own `try/catch` calling existing single-task domain guards (`assertProjectAccess`, `applyTaskStatusTransition`, `assignUserToTaskDocument`), and streaming CSV rows (`src/utils/csv.ts`) with spreadsheet formula-prefix quoting (`=`, `+`, `-`, `@`).
 - **Rejected:** Wrapping the batch in an all-or-nothing transaction/validation check that aborts the entire request when one task fails, or returning raw unescaped CSV values.
 - **Why:** Directly fulfills Goal 7's requirement to report per-task successes and failure reasons without aborting legal changes, guarantees bulk mutations obey the exact same lifecycle and membership rules as single-task endpoints, and prevents CSV formula injection in spreadsheet clients.
+
+## Decision 13 — UTC ISO-8601 Weekly Buckets & Project-Member Zero-Fill in Dashboard Aggregations
+
+- **Chose:** Aligning JS UTC ISO-week window calculations (`getIsoWeekStart`, `formatIsoWeekKey`, `buildLastWeekBuckets`) with MongoDB `$dateToString: { format: '%G-W%V', date: '$completedAt' }` across an 8-week UTC window, and combining `TaskAssignment.aggregate` with `ProjectMember.distinct('user')` across `resolveVisibleProjectIds` to populate `byAssignee`.
+- **Rejected:** Grouping completions in application memory over all task documents or returning only assignees with non-zero task counts from `TaskAssignment`.
+- **Why:** Ensures headline metrics (`openTasks`, `overdueTasks`, `dueThisWeek`, `completedThisWeek`) and `weeklyCompletions` execute in MongoDB aggregations while preserving exact UTC ISO-8601 week alignment across year boundaries (e.g., `2025-12-29` -> `2026-W01`) and showing idle project members with `0` counts without leaking non-members.
