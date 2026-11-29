@@ -61,3 +61,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Requiring every task assignee (including managers) to hold an explicit `ProjectMember` record in that task's project (`400 NOT_PROJECT_MEMBER` otherwise), cascading `TaskAssignment` deletions in `project.service.ts#removeProjectMember`, and hydrating `assignees` via batch queries (`serializeTasksBatch`) while excluding archived projects by default in `/api/users/me/tasks`.
 - **Rejected:** Allowing managers to be assigned to tasks in projects they are not members of, or keeping stale `TaskAssignment` documents hidden only on read.
 - **Why:** Enforces Goal 5 cleanly without orphan assignment records, keeps `/api/users/me/tasks` accurate across project membership changes and project archiving, and reuses `serializeTasksBatch` + `assignUserToTaskDocument` directly for Modules 07 and 08.
+
+## Decision 11 — MongoDB Aggregation `$facet` with Semantic Priority & Nulls-Last Due-Date Sorting
+
+- **Chose:** Implementing `GET /api/tasks` via a shared MongoDB aggregation builder (`src/services/taskQuery.service.ts`) using `$facet` (single-query paginated slice + total count), `$switch` priority ranking (`Critical=4 > High=3 > Medium=2 > Low=1`), and `hasDueDate` sorting so `dueDate: null` tasks appear last even in ascending order.
+- **Rejected:** Plain Mongoose `.find().sort({ priority, dueDate })` (which sorts priority alphabetically and puts `null` due dates before real dates) or fetching all tasks to filter/sort in JavaScript.
+- **Why:** Guarantees accurate server-side sorting, exact total counts, project-visibility isolation, and direct pipeline reuse for Module 08's CSV export (`queryAllFilteredTasks`) without loading full task sets into memory.

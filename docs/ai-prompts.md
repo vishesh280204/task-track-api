@@ -102,3 +102,17 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Verified `GET /api/users/me/tasks` filters out tasks inside archived projects by default (with `?includeArchived=true` opt-in) so archived projects stay hidden from default views while preserving underlying assignments if a project is later restored.
+
+## 8. Module 07 Backend — `07_api_search_filter`
+
+### Prompt
+`"Start Module 07 Backend`
+
+### What you got
+- Created branch `07_api_search_filter` from `main` in `/backend`.
+- Added `PaginatedTasksResult` types, `listTasksQuerySchema` (supporting comma-separated `status`/`priority`, escaped regex `search`, `project`, `assignee`, `overdue`, `includeArchived`, `sortBy`, `sortOrder`, `page`, `limit`), and `{ project: 1, updatedAt: -1 }` index on `Task`.
+- Implemented `src/services/taskQuery.service.ts` (`queryTasks`, `queryAllFilteredTasks` for Module 08 CSV export), `listTasks` controller, and `GET /api/tasks` route.
+- Added integration tests in `tests/taskSearch.test.ts`; `typecheck`, `build`, and all 11 Jest suites (79/79 tests) passed.
+
+### What you corrected
+- Caught two classic MongoDB sort pitfalls during design: alphabetical string sorting on `priority` and `null` sorting ahead of real dates on ascending `dueDate`. Used computed `$switch` (`priorityRank`) and `hasDueDate` fields in the aggregation pipeline so both sorts behave semantically.
