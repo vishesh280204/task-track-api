@@ -1,4 +1,5 @@
 import mongoose, { FilterQuery } from 'mongoose';
+import { Alert } from '../models/Alert';
 import { IProject, Project } from '../models/Project';
 import { ProjectMember } from '../models/ProjectMember';
 import { Task } from '../models/Task';
@@ -134,6 +135,10 @@ async function cascadeUnassignFromProjectTasks(
     User.findById(userId).select('name email'),
     TaskAssignment.deleteMany({
       _id: { $in: existingAssignments.map((assignment) => assignment._id) },
+    }),
+    Alert.deleteMany({
+      task: { $in: existingAssignments.map((assignment) => assignment.task) },
+      user: userId,
     }),
   ]);
 
