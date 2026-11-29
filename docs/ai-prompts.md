@@ -148,3 +148,20 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Zero-filled all 5 workflow statuses in `byStatus`, all 8 UTC ISO weeks (`YYYY-Www`) in `weeklyCompletions`, and idle `ProjectMember` users in `byAssignee` cleanly when no tasks or assignments match.
+
+---
+
+## 11. Module 10 Backend — `10_api_history`
+
+### Prompt given
+> Start Module 10 Backend
+
+### What we built
+- Created branch `10_api_history` from `main` in `/backend`.
+- Added `src/types/history.types.ts`, `src/models/HistoryEntry.ts` (immutable `createdAt`, `{ task: 1, createdAt: 1 }` index, Mongoose `pre` hooks blocking non-new `save`, `update*`, `replaceOne`, `delete*`, and `findOneAnd*`), `src/validators/history.validator.ts` (`addTaskCommentSchema`), and `src/services/history.service.ts`.
+- Integrated history recording across `createTask` (`created`), `applyTaskFieldUpdates` / `updateTask` / bulk `dueDate` (`field_change`), `addTaskDependency` / `removeTaskDependency` (`field_change` on `blockedBy`), `applyTaskStatusTransition` (`status_change`), `assignUserToTaskDocument` (`assigned`), `unassignUserFromTaskDocument` (`unassigned`), and `project.service.ts#cascadeUnassignFromProjectTasks` (`unassigned` when removing a project member).
+- Added `GET /api/tasks/:id/history` and `POST /api/tasks/:id/comments` in `src/controllers/task.controller.ts` and `src/routes/task.routes.ts` (with zero PUT/PATCH/DELETE history/comment endpoints).
+- Added integration and immutability tests in `tests/history.test.ts`; `typecheck`, `build`, and all 14 Jest suites (95/95 tests) passed.
+
+### What you corrected
+- Caught initial `tsc --noEmit` mismatches (`AppError.forbidden` single-argument signature and missing `updatedAt` in the `PublicUser` fallback) and structured `history.service.ts` as a leaf service so `project.service.ts` and `task.service.ts` avoid circular imports.
