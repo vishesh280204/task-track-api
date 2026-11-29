@@ -182,3 +182,19 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Switched `applyTaskFieldUpdates` from `input.dueDate!` to `input.dueDate ?? null` for nullable `dueDate` clearing and used atomic `Alert.bulkWrite` `$setOnInsert` upserts so concurrent `/api/alerts` + `/api/alerts/count` requests never collide on the `{ task, user }` unique index.
+
+---
+
+## 13. Module 12 Backend — `12_api_seed_deploy`
+
+### Prompt given
+> Start Module 12 Backend
+
+### What we built
+- Created branch `12_api_seed_deploy` from `main` in `/backend`.
+- Implemented `src/seed.ts` exporting `seedDatabase`, `DEMO_USERS`, and `DEMO_PASSWORD` (`2` managers, `3` members, `5` projects including `1` archived `LEG`, `24` tasks across all statuses/priorities/ISO-week buckets, blocking dependencies, assignments, chronological history/comments, and overdue/dismissed alerts), plus CLI support (`npm run seed`, `seed:reset`, `seed:prod`).
+- Added Render blueprint (`render.yaml`) configured for `npm ci && npm run build`, `npm start`, `GET /api/health`, and required env vars, documented all environment variables and seed commands in `README.md`, and populated demo credentials/stack in `documents/SUBMISSION.md`.
+- Added integration tests in `tests/seed.test.ts`; `typecheck`, `build`, and all 16 Jest suites (100/100 tests) passed.
+
+### What you corrected
+- Used `HistoryEntry.collection.deleteMany({})` inside explicit `--reset` cleanup rather than bypassing or weakening the Schema-level immutability hooks added in Module 10, and computed dashboard dates relative to `getIsoWeekStart(now)` so seeded metrics never go stale.

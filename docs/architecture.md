@@ -3,12 +3,12 @@
 ## Moving Pieces and How They Talk
 
 1. **Frontend SPA (`/frontend`, planned):** React 18 + Vite + TypeScript single-page application using Tailwind CSS, shadcn/ui, TanStack Query, and Zustand. Communicates with the backend exclusively via HTTPS REST JSON endpoints under `/api/*` using `Authorization: Bearer <token>` headers.
-2. **Backend REST API (`/backend`, `task-track-api` — Modules 01–11 implemented):** Node.js + Express + TypeScript server structured in layers:
+2. **Backend REST API (`/backend`, `task-track-api` — Modules 01–12 implemented, Backend Complete):** Node.js + Express + TypeScript server structured in layers:
    - `config/`: Zod environment variable validation (`env.ts`, including DB, CORS, and JWT secrets) and Mongoose connection management (`db.ts`)
    - `routes/`, `validators/`, & `controllers/`: HTTP routing, Zod request validation (`validateBody`, `validateParams`, `validateQuery`), and request/response handling (`/api/health`, `/api/auth/*`, `/api/alerts/*`, `/api/dashboard`, `/api/projects/*`, `/api/tasks/*`, `/api/users/*`)
    - `middleware/`: Security headers (`helmet`), CORS (`cors`), gzip compression (`compression`), HTTP logging (`morgan`), JWT authentication (`authenticate`), role enforcement (`requireRole`), 404 forwarding (`notFoundHandler`), and unified error formatting (`errorHandler`)
-   - `services/` & `models/`: Business logic (`auth.service.ts`, `token.service.ts`, `project.service.ts`, `task.service.ts`, `taskLifecycle.service.ts`, `taskQuery.service.ts`, `taskBulk.service.ts`, `dashboard.service.ts`, `history.service.ts`, `alert.service.ts`) and Mongoose schemas (`User.ts`, `Project.ts`, `ProjectMember.ts`, `Task.ts`, `TaskDependency.ts`, `TaskAssignment.ts`, `HistoryEntry.ts`, `Alert.ts`)
-   - `utils/`: `AppError` operational error class, `asyncHandler` promise wrapper, and CSV serialization/escaping (`csv.ts`)
+   - `services/` & `models/`: Business logic (`auth.service.ts`, `token.service.ts`, `project.service.ts`, `task.service.ts`, `taskLifecycle.service.ts`, `taskQuery.service.ts`, `taskBulk.service.ts`, `dashboard.service.ts`, `history.service.ts`, `alert.service.ts`), Mongoose schemas (`User.ts`, `Project.ts`, `ProjectMember.ts`, `Task.ts`, `TaskDependency.ts`, `TaskAssignment.ts`, `HistoryEntry.ts`, `Alert.ts`), and idempotent database seeder (`seed.ts`)
+   - `utils/`: `AppError` operational error class, `asyncHandler` promise wrapper, and CSV serialization/escaping (`csv.ts`), plus Render blueprint (`render.yaml`)
 3. **Database (MongoDB):** Managed via Mongoose ODM (`maxPoolSize: 10`, `serverSelectionTimeoutMS: 5000`). All state persistence, indexing, and aggregations run against MongoDB collections.
 
 ## Where Each Piece Runs
