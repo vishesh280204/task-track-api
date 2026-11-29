@@ -7,6 +7,7 @@ import {
   listProjectTasks,
   removeTaskDependency,
   updateTask,
+  updateTaskStatus,
 } from '../controllers/task.controller';
 import { authenticate, requireRole } from '../middleware/auth';
 import { validateBody, validateParams } from '../middleware/validate';
@@ -17,6 +18,7 @@ import {
   taskDependencyParamsSchema,
   taskIdParamSchema,
   updateTaskSchema,
+  updateTaskStatusSchema,
 } from '../validators/task.validator';
 
 export const projectTaskRoutes = Router({ mergeParams: true });
@@ -43,6 +45,12 @@ taskRoutes.put(
   validateParams(taskIdParamSchema),
   validateBody(updateTaskSchema),
   updateTask
+);
+taskRoutes.patch(
+  '/:id/status',
+  validateParams(taskIdParamSchema),
+  validateBody(updateTaskStatusSchema),
+  updateTaskStatus
 );
 taskRoutes.delete(
   '/:id',

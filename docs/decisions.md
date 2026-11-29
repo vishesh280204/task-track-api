@@ -49,3 +49,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Modeling blocking task links in a dedicated `TaskDependency` collection (`{ task, blockedBy }`), mounting project-scoped creation/listing via Express `mergeParams` (`/:projectId/tasks`) alongside `/api/tasks/:id`, and enforcing same-project checks, self-block rejection, and direct 2-node reverse-cycle rejection in `task.service.ts`.
 - **Rejected:** Embedding `blockedBy: ObjectId[]` directly inside the `Task` schema without reverse-lookup indexing.
 - **Why:** A dedicated collection makes both directions (`blockedBy` and `blocking`) clean to query and index, simplifies cleanup when a task is deleted, and isolates `status` changes from `PUT /api/tasks/:id` so Module 05's lifecycle state machine cannot be bypassed.
+
+## Decision 9 — Server-Computed `allowedTransitions` & Dedicated Lifecycle State Machine
+
+- **Chose:** Isolating transition validation in a pure state-machine service (`src/services/taskLifecycle.service.ts`) that rejects illegal transitions and unfinished-blocker `Done` attempts with explicit explanations, while serializing `allowedTransitions: TaskStatus[]` directly on every `TaskDTO`.
+- **Rejected:** Duplicating transition rules only on the frontend or returning generic `400 Bad Request` messages without explaining why a move is disallowed.
+- **Why:** Single-source-of-truth enforcement guarantees Module 08 bulk status updates share identical rules with single-task updates, and `allowedTransitions` lets the React UI offer only legal moves without hardcoding workflow logic.

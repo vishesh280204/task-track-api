@@ -9,10 +9,15 @@ import {
   TaskDependencyDTO,
   TaskDetailDTO,
   TaskProjectSummary,
+  TaskStatus,
 } from '../types/task.types';
 import { AppError } from '../utils/AppError';
 import { CreateTaskInput, UpdateTaskInput } from '../validators/task.validator';
 import { assertProjectAccess } from './project.service';
+import {
+  getAllowedTransitions,
+  validateStatusTransition,
+} from './taskLifecycle.service';
 
 function isPopulatedProject(value: unknown): value is IProject {
   return (
@@ -70,6 +75,7 @@ function serializeTask(
   const { projectId, project } = extractProjectSummary(
     task.project as mongoose.Types.ObjectId | IProject
   );
+  const hasUnfinishedBlockers = blockedBy.some((blocker) => blocker.status !== 'Done');
 
   return {
     id: task._id.toString(),
@@ -81,12 +87,32 @@ function serializeTask(
     preBlockedStatus: task.preBlockedStatus,
     priority: task.priority,
     dueDate: task.dueDate,
+    completedAt: task.completedAt ?? null,
     position: task.position,
+    allowedTransitions: getAllowedTransitions(
+      task.status,
+      task.preBlockedStatus,
+      hasUnfinishedBlockers
+    ),
     blockedBy,
     assignees: [], // Populated once TaskAssignment is introduced in Module 06.
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };
+}
+
+async function getTaskBlockers(taskId: mongoose.Types.ObjectId): Promise<TaskBlockerSummary[]> {
+  const deps = await TaskDependency.find({ task: taskId }).populate(
+    'blockedBy',
+    'title status priority'
+  );
+  const blockedBy: TaskBlockerSummary[] = [];
+  for (const dep of deps) {
+    if (isPopulatedTask(dep.blockedBy)) {
+      blockedBy.push(toBlockerSummary(dep.blockedBy));
+    }
+  }
+  return blockedBy;
 }
 
 /**
@@ -296,18 +322,49 @@ export async function updateTask(
   await task.save();
   await task.populate('project', 'key name archived');
 
-  const deps = await TaskDependency.find({ task: task._id }).populate(
-    'blockedBy',
-    'title status priority'
+  const blockedBy = await getTaskBlockers(task._id);
+  return serializeTask(task, blockedBy);
+}
+
+/**
+ * Applies a validated lifecycle transition to a loaded Task document.
+ * Shared by single-task status updates and Module 08 bulk status actions.
+ */
+export async function applyTaskStatusTransition(
+  task: ITask,
+  targetStatus: TaskStatus
+): Promise<TaskDTO> {
+  const blockedBy = await getTaskBlockers(task._id);
+  const unfinishedBlockers = blockedBy.filter((blocker) => blocker.status !== 'Done');
+
+  const outcome = validateStatusTransition(
+    task.status,
+    targetStatus,
+    task.preBlockedStatus,
+    unfinishedBlockers,
+    task.completedAt ?? null
   );
-  const blockedBy: TaskBlockerSummary[] = [];
-  for (const dep of deps) {
-    if (isPopulatedTask(dep.blockedBy)) {
-      blockedBy.push(toBlockerSummary(dep.blockedBy));
-    }
-  }
+
+  task.status = outcome.nextStatus;
+  task.preBlockedStatus = outcome.nextPreBlockedStatus;
+  task.completedAt = outcome.nextCompletedAt;
+
+  await task.save();
+  await task.populate('project', 'key name archived');
 
   return serializeTask(task, blockedBy);
+}
+
+/**
+ * Transitions a task's status after verifying project access and lifecycle rules.
+ */
+export async function transitionTaskStatus(
+  taskId: string,
+  targetStatus: TaskStatus,
+  user: AuthenticatedUser
+): Promise<TaskDTO> {
+  const task = await getAccessibleTask(taskId, user);
+  return applyTaskStatusTransition(task, targetStatus);
 }
 
 /**

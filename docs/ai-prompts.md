@@ -73,3 +73,17 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Verified test run logs carefully (`tests/tasks.test.ts` added 9 tests bringing total from 48 to 57 across 8 suites) and ensured `PUT /api/tasks/:id` strips/ignores `status` so Module 05's lifecycle transitions remain the sole state-transition path.
+
+## 6. Module 05 Backend — `05_api_task_lifecycle`
+
+### Prompt
+`Start Module 05 Backend`
+
+### What you got
+- Created branch `05_api_task_lifecycle` from `main` in `/backend`.
+- Added `completedAt` to `Task` model/DTO and `allowedTransitions` to `TaskDTO` (`src/models/Task.ts`, `src/types/task.types.ts`).
+- Implemented pure lifecycle state machine `src/services/taskLifecycle.service.ts` (`ALLOWED_TRANSITIONS_MAP`, `getAllowedTransitions`, `validateStatusTransition`) and wired `applyTaskStatusTransition` / `transitionTaskStatus` into `src/services/task.service.ts`, `src/validators/task.validator.ts`, `src/controllers/task.controller.ts`, and `PATCH /api/tasks/:id/status` in `src/routes/task.routes.ts`.
+- Added exhaustive unit tests for every illegal state transition and HTTP integration tests for full workflow, block/unblock round-trips, blocker-`Done` enforcement, and auth/project access in `tests/taskLifecycle.test.ts` (9 suites, 65/65 tests passing).
+
+### What you corrected
+- Ensured `allowedTransitions` omits `Done` while a task in `InReview` has unfinished blockers so the UI only offers currently legal moves, while direct `PATCH /api/tasks/:id/status` calls with `{ status: "Done" }` still return an explicit `400 BLOCKED_BY_DEPENDENCY` message naming the unfinished blocking task(s).

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { objectIdSchema } from '../middleware/validate';
 
 const priorityEnum = z.enum(['Low', 'Medium', 'High', 'Critical']);
+const statusEnum = z.enum(['Backlog', 'InProgress', 'InReview', 'Done', 'Blocked']);
 
 const dueDateSchema = z
   .union([
@@ -76,6 +77,11 @@ export const addDependencySchema = z.object({
   blockedById: objectIdSchema,
 });
 
+export const updateTaskStatusSchema = z.object({
+  status: statusEnum,
+});
+
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 export type AddDependencyInput = z.infer<typeof addDependencySchema>;
+export type UpdateTaskStatusInput = z.infer<typeof updateTaskStatusSchema>;
