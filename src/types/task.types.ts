@@ -51,3 +51,14 @@ export interface TaskAssigneeDTO {
   user: PublicUser;
   assignedAt: Date;
 }
+
+export type TaskSortField = 'dueDate' | 'priority' | 'updatedAt';
+export type SortOrder = 'asc' | 'desc';
+
+export interface PaginatedTasksResult {
+  tasks: TaskDTO[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}

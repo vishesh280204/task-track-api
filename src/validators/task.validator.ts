@@ -1,8 +1,33 @@
 import { z } from 'zod';
 import { objectIdSchema } from '../middleware/validate';
+import { TaskPriority, TaskStatus } from '../types/task.types';
 
-const priorityEnum = z.enum(['Low', 'Medium', 'High', 'Critical']);
-const statusEnum = z.enum(['Backlog', 'InProgress', 'InReview', 'Done', 'Blocked']);
+const TASK_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
+const TASK_STATUSES = ['Backlog', 'InProgress', 'InReview', 'Done', 'Blocked'] as const;
+
+const priorityEnum = z.enum(TASK_PRIORITIES);
+const statusEnum = z.enum(TASK_STATUSES);
+
+function parseCommaSeparatedEnum<T extends string>(
+  allowed: readonly T[],
+  fieldName: string
+) {
+  return z
+    .string()
+    .trim()
+    .transform((value) =>
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+    .refine(
+      (items) =>
+        items.length > 0 && items.every((item) => allowed.includes(item as T)),
+      { message: `Invalid ${fieldName} filter value` }
+    )
+    .transform((items) => items as T[]);
+}
 
 const dueDateSchema = z
   .union([
@@ -47,6 +72,20 @@ export const assignTaskUserSchema = z.object({
 
 export const myTasksQuerySchema = z.object({
   includeArchived: z.enum(['true', 'false']).optional(),
+});
+
+export const listTasksQuerySchema = z.object({
+  search: z.string().trim().max(200).optional(),
+  project: objectIdSchema.optional(),
+  status: parseCommaSeparatedEnum<TaskStatus>(TASK_STATUSES, 'status').optional(),
+  assignee: objectIdSchema.optional(),
+  priority: parseCommaSeparatedEnum<TaskPriority>(TASK_PRIORITIES, 'priority').optional(),
+  overdue: z.enum(['true', 'false']).optional(),
+  includeArchived: z.enum(['true', 'false']).optional().default('false'),
+  sortBy: z.enum(['dueDate', 'priority', 'updatedAt']).optional().default('updatedAt'),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
 
 export const createTaskSchema = z.object({
@@ -100,3 +139,4 @@ export type AddDependencyInput = z.infer<typeof addDependencySchema>;
 export type UpdateTaskStatusInput = z.infer<typeof updateTaskStatusSchema>;
 export type AssignTaskUserInput = z.infer<typeof assignTaskUserSchema>;
 export type MyTasksQuery = z.infer<typeof myTasksQuerySchema>;
+export type ListTasksQuery = z.infer<typeof listTasksQuerySchema>;

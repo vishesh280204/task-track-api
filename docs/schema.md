@@ -40,7 +40,7 @@
 - `completedAt`: `Date | null` (default `null`; set when entering `Done`, cleared on reopen to `Backlog`)
 - `position`: `Number` (default `0`)
 - `createdAt`, `updatedAt`: `Date` (Mongoose `timestamps: true`)
-- Indexes: `{ project: 1, status: 1 }`, `{ dueDate: 1, status: 1 }`, `{ project: 1, position: 1, createdAt: -1 }`
+- Indexes: `{ project: 1, status: 1 }`, `{ dueDate: 1, status: 1 }`, `{ project: 1, position: 1, createdAt: -1 }`, `{ project: 1, updatedAt: -1 }`
 
 ### 5. `taskassignments` (`TaskAssignment`) — ✅ Implemented (Module 06)
 - `_id`: `ObjectId` (PK)

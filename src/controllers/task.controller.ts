@@ -1,14 +1,32 @@
 import { Request, Response } from 'express';
 import * as taskService from '../services/task.service';
+import * as taskQueryService from '../services/taskQuery.service';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import {
   AddDependencyInput,
   AssignTaskUserInput,
   CreateTaskInput,
+  ListTasksQuery,
   UpdateTaskInput,
   UpdateTaskStatusInput,
 } from '../validators/task.validator';
+
+export const listTasks = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const query = req.query as unknown as ListTasksQuery;
+    const result = await taskQueryService.queryTasks(req.user, query);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  }
+);
 
 export const createTask = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
