@@ -67,3 +67,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Implementing `GET /api/tasks` via a shared MongoDB aggregation builder (`src/services/taskQuery.service.ts`) using `$facet` (single-query paginated slice + total count), `$switch` priority ranking (`Critical=4 > High=3 > Medium=2 > Low=1`), and `hasDueDate` sorting so `dueDate: null` tasks appear last even in ascending order.
 - **Rejected:** Plain Mongoose `.find().sort({ priority, dueDate })` (which sorts priority alphabetically and puts `null` due dates before real dates) or fetching all tasks to filter/sort in JavaScript.
 - **Why:** Guarantees accurate server-side sorting, exact total counts, project-visibility isolation, and direct pipeline reuse for Module 08's CSV export (`queryAllFilteredTasks`) without loading full task sets into memory.
+
+## Decision 12 — Independent Per-Task Bulk Processing & Formula-Safe Streaming CSV
+
+- **Chose:** Validating `PATCH /api/tasks/bulk` with a Zod discriminated union on `action` (`status | assign | unassign | dueDate`), isolating each `taskId` inside its own `try/catch` calling existing single-task domain guards (`assertProjectAccess`, `applyTaskStatusTransition`, `assignUserToTaskDocument`), and streaming CSV rows (`src/utils/csv.ts`) with spreadsheet formula-prefix quoting (`=`, `+`, `-`, `@`).
+- **Rejected:** Wrapping the batch in an all-or-nothing transaction/validation check that aborts the entire request when one task fails, or returning raw unescaped CSV values.
+- **Why:** Directly fulfills Goal 7's requirement to report per-task successes and failure reasons without aborting legal changes, guarantees bulk mutations obey the exact same lifecycle and membership rules as single-task endpoints, and prevents CSV formula injection in spreadsheet clients.

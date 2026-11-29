@@ -116,3 +116,17 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Caught two classic MongoDB sort pitfalls during design: alphabetical string sorting on `priority` and `null` sorting ahead of real dates on ascending `dueDate`. Used computed `$switch` (`priorityRank`) and `hasDueDate` fields in the aggregation pipeline so both sorts behave semantically.
+
+## 9. Module 08 Backend — `08_api_bulk_ops`
+
+### Prompt
+`Start Module 08 Backend`
+
+### What you got
+- Created branch `08_api_bulk_ops` from `main` in `/backend`.
+- Added `BulkTaskResultItem` / `BulkTaskResponse` types, Zod discriminated-union `bulkTasksSchema` (`status`, `assign`, `unassign`, `dueDate` with `taskIds` deduplication), and `exportTasksQuerySchema`.
+- Implemented `src/services/taskBulk.service.ts` (`bulkUpdateTasks`), `src/utils/csv.ts` (`escapeCsvCell`, `formatCsvRow`, `taskToCsvRow`), and controller/routes for `PATCH /api/tasks/bulk` and `GET /api/tasks/export` (mounted prior to `/:id` in `src/routes/task.routes.ts`).
+- Added unit and integration tests in `tests/taskBulk.test.ts`; `typecheck`, `build`, and all 12 Jest suites (86/86 tests) passed.
+
+### What you corrected
+- Mounted `/export` and `/bulk` before `/:id` in `src/routes/task.routes.ts` so Express does not match `"export"` or `"bulk"` against `validateParams(taskIdParamSchema)`, and escaped spreadsheet formula prefixes (`=`, `+`, `-`, `@`) in `escapeCsvCell`.
