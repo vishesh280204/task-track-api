@@ -88,6 +88,37 @@ export const listTasksQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
 
+export const exportTasksQuerySchema = listTasksQuerySchema;
+
+const bulkTaskIdsSchema = z
+  .array(objectIdSchema, { required_error: 'taskIds is required' })
+  .min(1, 'At least one taskId is required')
+  .max(100, 'Cannot process more than 100 tasks in a single batch')
+  .transform((ids) => Array.from(new Set(ids)));
+
+export const bulkTasksSchema = z.discriminatedUnion('action', [
+  z.object({
+    taskIds: bulkTaskIdsSchema,
+    action: z.literal('status'),
+    value: statusEnum,
+  }),
+  z.object({
+    taskIds: bulkTaskIdsSchema,
+    action: z.literal('assign'),
+    value: objectIdSchema,
+  }),
+  z.object({
+    taskIds: bulkTaskIdsSchema,
+    action: z.literal('unassign'),
+    value: objectIdSchema,
+  }),
+  z.object({
+    taskIds: bulkTaskIdsSchema,
+    action: z.literal('dueDate'),
+    value: dueDateSchema,
+  }),
+]);
+
 export const createTaskSchema = z.object({
   title: z
     .string({ required_error: 'Task title is required' })
@@ -140,3 +171,4 @@ export type UpdateTaskStatusInput = z.infer<typeof updateTaskStatusSchema>;
 export type AssignTaskUserInput = z.infer<typeof assignTaskUserSchema>;
 export type MyTasksQuery = z.infer<typeof myTasksQuerySchema>;
 export type ListTasksQuery = z.infer<typeof listTasksQuerySchema>;
+export type BulkTasksInput = z.infer<typeof bulkTasksSchema>;
