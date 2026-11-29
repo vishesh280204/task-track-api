@@ -87,3 +87,18 @@ Requested a full breakdown plan for a MERN Project & Task Tracking assignment ac
 
 ### What you corrected
 - Ensured `allowedTransitions` omits `Done` while a task in `InReview` has unfinished blockers so the UI only offers currently legal moves, while direct `PATCH /api/tasks/:id/status` calls with `{ status: "Done" }` still return an explicit `400 BLOCKED_BY_DEPENDENCY` message naming the unfinished blocking task(s).
+
+## 7. Module 06 Backend — `06_api_assignments`
+
+### Prompt
+`"Start Module 06 Backend"`
+
+### What you got
+- Created branch `06_api_assignments` from `main` in `/backend`.
+- Added `TaskAssignment` model (`src/models/TaskAssignment.ts`) with compound unique `(task, user)` and `{ user: 1 }` indexes.
+- Wired `cascadeUnassignFromProjectTasks` in `src/services/project.service.ts` to delete `TaskAssignment` documents for that project's tasks when removing a project member, and updated `deleteTask` in `src/services/task.service.ts` to clean up assignments.
+- Added batch hydration `serializeTasksBatch`, `assignUserToTaskDocument`, `assignUserToTask`, `unassignUserFromTask`, `listTaskAssignees`, and `listMyAssignedTasks` in `src/services/task.service.ts`, plus endpoints `/api/tasks/:id/assignees` (`GET`, `POST`, `DELETE`) and `GET /api/users/me/tasks`.
+- Added comprehensive integration tests in `tests/assignments.test.ts`; `typecheck`, `build`, and all 10 Jest suites (72/72 tests) passed.
+
+### What you corrected
+- Verified `GET /api/users/me/tasks` filters out tasks inside archived projects by default (with `?includeArchived=true` opt-in) so archived projects stay hidden from default views while preserving underlying assignments if a project is later restored.

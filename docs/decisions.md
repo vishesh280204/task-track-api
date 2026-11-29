@@ -55,3 +55,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Isolating transition validation in a pure state-machine service (`src/services/taskLifecycle.service.ts`) that rejects illegal transitions and unfinished-blocker `Done` attempts with explicit explanations, while serializing `allowedTransitions: TaskStatus[]` directly on every `TaskDTO`.
 - **Rejected:** Duplicating transition rules only on the frontend or returning generic `400 Bad Request` messages without explaining why a move is disallowed.
 - **Why:** Single-source-of-truth enforcement guarantees Module 08 bulk status updates share identical rules with single-task updates, and `allowedTransitions` lets the React UI offer only legal moves without hardcoding workflow logic.
+
+## Decision 10 — Strict `ProjectMember` Enforcement on Task Assignment & Member-Removal Cascade
+
+- **Chose:** Requiring every task assignee (including managers) to hold an explicit `ProjectMember` record in that task's project (`400 NOT_PROJECT_MEMBER` otherwise), cascading `TaskAssignment` deletions in `project.service.ts#removeProjectMember`, and hydrating `assignees` via batch queries (`serializeTasksBatch`) while excluding archived projects by default in `/api/users/me/tasks`.
+- **Rejected:** Allowing managers to be assigned to tasks in projects they are not members of, or keeping stale `TaskAssignment` documents hidden only on read.
+- **Why:** Enforces Goal 5 cleanly without orphan assignment records, keeps `/api/users/me/tasks` accurate across project membership changes and project archiving, and reuses `serializeTasksBatch` + `assignUserToTaskDocument` directly for Modules 07 and 08.
