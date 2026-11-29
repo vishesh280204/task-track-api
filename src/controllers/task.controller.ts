@@ -5,6 +5,7 @@ import * as taskQueryService from '../services/taskQuery.service';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { formatCsvRow, TASK_CSV_HEADERS, taskToCsvRow } from '../utils/csv';
+import { AddTaskCommentInput } from '../validators/history.validator';
 import {
   AddDependencyInput,
   AssignTaskUserInput,
@@ -242,6 +243,37 @@ export const unassignTaskUser = asyncHandler(
     res.status(200).json({
       success: true,
       data: { message: 'User unassigned from task' },
+    });
+  }
+);
+
+export const getTaskHistory = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const history = await taskService.listTaskHistory(req.params.id, req.user);
+
+    res.status(200).json({
+      success: true,
+      data: { history },
+    });
+  }
+);
+
+export const addTaskComment = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const input = req.body as AddTaskCommentInput;
+    const entry = await taskService.addTaskComment(req.params.id, input, req.user);
+
+    res.status(201).json({
+      success: true,
+      data: { entry },
     });
   }
 );
