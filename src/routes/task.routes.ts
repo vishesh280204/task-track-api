@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import {
   addTaskDependency,
+  assignTaskUser,
   createTask,
   deleteTask,
   getTaskById,
   listProjectTasks,
+  listTaskAssignees,
   removeTaskDependency,
+  unassignTaskUser,
   updateTask,
   updateTaskStatus,
 } from '../controllers/task.controller';
@@ -13,8 +16,10 @@ import { authenticate, requireRole } from '../middleware/auth';
 import { validateBody, validateParams } from '../middleware/validate';
 import {
   addDependencySchema,
+  assignTaskUserSchema,
   createTaskSchema,
   projectTasksParamSchema,
+  taskAssigneeParamsSchema,
   taskDependencyParamsSchema,
   taskIdParamSchema,
   updateTaskSchema,
@@ -68,6 +73,22 @@ taskRoutes.delete(
   '/:id/dependencies/:blockerId',
   validateParams(taskDependencyParamsSchema),
   removeTaskDependency
+);
+taskRoutes.get(
+  '/:id/assignees',
+  validateParams(taskIdParamSchema),
+  listTaskAssignees
+);
+taskRoutes.post(
+  '/:id/assignees',
+  validateParams(taskIdParamSchema),
+  validateBody(assignTaskUserSchema),
+  assignTaskUser
+);
+taskRoutes.delete(
+  '/:id/assignees/:userId',
+  validateParams(taskAssigneeParamsSchema),
+  unassignTaskUser
 );
 
 export default taskRoutes;

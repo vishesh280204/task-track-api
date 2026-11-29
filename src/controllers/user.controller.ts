@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
 import { FilterQuery } from 'mongoose';
 import { IUser, User } from '../models/User';
+import { listMyAssignedTasks } from '../services/task.service';
+import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
+import { MyTasksQuery } from '../validators/task.validator';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -28,6 +31,25 @@ export const listUsers = asyncHandler(
       data: {
         users: users.map((user) => user.toPublicJSON()),
       },
+    });
+  }
+);
+
+/**
+ * Lists all tasks assigned to the authenticated user across projects.
+ */
+export const getMyTasks = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const { includeArchived } = req.query as MyTasksQuery;
+    const tasks = await listMyAssignedTasks(req.user.id, includeArchived === 'true');
+
+    res.status(200).json({
+      success: true,
+      data: { tasks },
     });
   }
 );

@@ -1,9 +1,12 @@
 import mongoose from 'mongoose';
 import { IProject } from '../models/Project';
 import { ITask, Task } from '../models/Task';
+import { TaskAssignment } from '../models/TaskAssignment';
 import { TaskDependency } from '../models/TaskDependency';
-import { AuthenticatedUser } from '../types/auth.types';
+import { IUser, User } from '../models/User';
+import { AuthenticatedUser, PublicUser } from '../types/auth.types';
 import {
+  TaskAssigneeDTO,
   TaskBlockerSummary,
   TaskDTO,
   TaskDependencyDTO,
@@ -13,7 +16,7 @@ import {
 } from '../types/task.types';
 import { AppError } from '../utils/AppError';
 import { CreateTaskInput, UpdateTaskInput } from '../validators/task.validator';
-import { assertProjectAccess } from './project.service';
+import { assertProjectAccess, isProjectMember } from './project.service';
 import {
   getAllowedTransitions,
   validateStatusTransition,
@@ -36,6 +39,16 @@ function isPopulatedTask(value: unknown): value is ITask {
     '_id' in value &&
     'title' in value &&
     'status' in value
+  );
+}
+
+function isPopulatedUser(value: unknown): value is IUser {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '_id' in value &&
+    'email' in value &&
+    'name' in value
   );
 }
 
@@ -70,7 +83,8 @@ function extractProjectSummary(
 
 function serializeTask(
   task: ITask,
-  blockedBy: TaskBlockerSummary[] = []
+  blockedBy: TaskBlockerSummary[] = [],
+  assignees: PublicUser[] = []
 ): TaskDTO {
   const { projectId, project } = extractProjectSummary(
     task.project as mongoose.Types.ObjectId | IProject
@@ -95,7 +109,7 @@ function serializeTask(
       hasUnfinishedBlockers
     ),
     blockedBy,
-    assignees: [], // Populated once TaskAssignment is introduced in Module 06.
+    assignees,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };
@@ -113,6 +127,68 @@ async function getTaskBlockers(taskId: mongoose.Types.ObjectId): Promise<TaskBlo
     }
   }
   return blockedBy;
+}
+
+async function getAssigneesByTaskIds(
+  taskIds: mongoose.Types.ObjectId[]
+): Promise<Map<string, PublicUser[]>> {
+  const map = new Map<string, PublicUser[]>();
+  if (taskIds.length === 0) {
+    return map;
+  }
+
+  const assignments = await TaskAssignment.find({ task: { $in: taskIds } })
+    .populate('user')
+    .sort({ assignedAt: 1 });
+
+  for (const assignment of assignments) {
+    if (isPopulatedUser(assignment.user)) {
+      const key = assignment.task.toString();
+      const list = map.get(key) ?? [];
+      list.push(assignment.user.toPublicJSON());
+      map.set(key, list);
+    }
+  }
+
+  return map;
+}
+
+/**
+ * Hydrates a list of Task documents (with project populated) into TaskDTOs
+ * including blocking tasks and assignees in two batch queries.
+ */
+export async function serializeTasksBatch(tasks: ITask[]): Promise<TaskDTO[]> {
+  if (tasks.length === 0) {
+    return [];
+  }
+
+  const taskIds = tasks.map((task) => task._id);
+  const [dependencies, assigneesByTaskId] = await Promise.all([
+    TaskDependency.find({ task: { $in: taskIds } }).populate(
+      'blockedBy',
+      'title status priority'
+    ),
+    getAssigneesByTaskIds(taskIds),
+  ]);
+
+  const blockersByTaskId = new Map<string, TaskBlockerSummary[]>();
+  for (const dep of dependencies) {
+    if (isPopulatedTask(dep.blockedBy)) {
+      const key = dep.task.toString();
+      const list = blockersByTaskId.get(key) ?? [];
+      list.push(toBlockerSummary(dep.blockedBy));
+      blockersByTaskId.set(key, list);
+    }
+  }
+
+  return tasks.map((task) => {
+    const id = task._id.toString();
+    return serializeTask(
+      task,
+      blockersByTaskId.get(id) ?? [],
+      assigneesByTaskId.get(id) ?? []
+    );
+  });
 }
 
 /**
@@ -224,7 +300,7 @@ export async function createTask(
 }
 
 /**
- * Lists all tasks belonging to a project, enriched with their blocking tasks.
+ * Lists all tasks belonging to a project, enriched with blockers and assignees.
  */
 export async function listProjectTasks(
   projectId: string,
@@ -236,33 +312,11 @@ export async function listProjectTasks(
     .populate('project', 'key name archived')
     .sort({ position: 1, createdAt: -1 });
 
-  if (tasks.length === 0) {
-    return [];
-  }
-
-  const taskIds = tasks.map((task) => task._id);
-  const dependencies = await TaskDependency.find({ task: { $in: taskIds } }).populate(
-    'blockedBy',
-    'title status priority'
-  );
-
-  const blockersByTaskId = new Map<string, TaskBlockerSummary[]>();
-  for (const dep of dependencies) {
-    if (isPopulatedTask(dep.blockedBy)) {
-      const key = dep.task.toString();
-      const list = blockersByTaskId.get(key) ?? [];
-      list.push(toBlockerSummary(dep.blockedBy));
-      blockersByTaskId.set(key, list);
-    }
-  }
-
-  return tasks.map((task) =>
-    serializeTask(task, blockersByTaskId.get(task._id.toString()) ?? [])
-  );
+  return serializeTasksBatch(tasks);
 }
 
 /**
- * Fetches full task detail including blocking tasks and tasks this task blocks.
+ * Fetches full task detail including blocking tasks, blocked tasks, and assignees.
  */
 export async function getTaskById(
   taskId: string,
@@ -271,9 +325,10 @@ export async function getTaskById(
   const task = await getAccessibleTask(taskId, user);
   await task.populate('project', 'key name archived');
 
-  const [blockedByDeps, blockingDeps] = await Promise.all([
+  const [blockedByDeps, blockingDeps, assigneesByTaskId] = await Promise.all([
     TaskDependency.find({ task: task._id }).populate('blockedBy', 'title status priority'),
     TaskDependency.find({ blockedBy: task._id }).populate('task', 'title status priority'),
+    getAssigneesByTaskIds([task._id]),
   ]);
 
   const blockedBy: TaskBlockerSummary[] = [];
@@ -291,7 +346,7 @@ export async function getTaskById(
   }
 
   return {
-    ...serializeTask(task, blockedBy),
+    ...serializeTask(task, blockedBy, assigneesByTaskId.get(task._id.toString()) ?? []),
     blocking,
   };
 }
@@ -322,8 +377,11 @@ export async function updateTask(
   await task.save();
   await task.populate('project', 'key name archived');
 
-  const blockedBy = await getTaskBlockers(task._id);
-  return serializeTask(task, blockedBy);
+  const [blockedBy, assigneesByTaskId] = await Promise.all([
+    getTaskBlockers(task._id),
+    getAssigneesByTaskIds([task._id]),
+  ]);
+  return serializeTask(task, blockedBy, assigneesByTaskId.get(task._id.toString()) ?? []);
 }
 
 /**
@@ -352,7 +410,8 @@ export async function applyTaskStatusTransition(
   await task.save();
   await task.populate('project', 'key name archived');
 
-  return serializeTask(task, blockedBy);
+  const assigneesByTaskId = await getAssigneesByTaskIds([task._id]);
+  return serializeTask(task, blockedBy, assigneesByTaskId.get(task._id.toString()) ?? []);
 }
 
 /**
@@ -368,8 +427,8 @@ export async function transitionTaskStatus(
 }
 
 /**
- * Deletes a task (manager-only) and cleans up dependency links.
- * Assignments and alerts cleanup will be wired in Modules 06 and 11.
+ * Deletes a task (manager-only) and cleans up dependency and assignment links.
+ * Alerts cleanup will be wired in Module 11.
  */
 export async function deleteTask(taskId: string): Promise<void> {
   const task = await Task.findById(taskId);
@@ -379,6 +438,7 @@ export async function deleteTask(taskId: string): Promise<void> {
 
   await Promise.all([
     TaskDependency.deleteMany({ $or: [{ task: task._id }, { blockedBy: task._id }] }),
+    TaskAssignment.deleteMany({ task: task._id }),
     Task.deleteOne({ _id: task._id }),
   ]);
 }
@@ -431,4 +491,132 @@ export async function removeTaskDependency(
   if (!removed) {
     throw AppError.notFound('Blocking dependency not found');
   }
+}
+
+/**
+ * Lists all users assigned to a task.
+ */
+export async function listTaskAssignees(
+  taskId: string,
+  user: AuthenticatedUser
+): Promise<TaskAssigneeDTO[]> {
+  const task = await getAccessibleTask(taskId, user);
+
+  const assignments = await TaskAssignment.find({ task: task._id })
+    .populate('user')
+    .sort({ assignedAt: 1 });
+
+  const result: TaskAssigneeDTO[] = [];
+  for (const assignment of assignments) {
+    if (isPopulatedUser(assignment.user)) {
+      result.push({
+        user: assignment.user.toPublicJSON(),
+        assignedAt: assignment.assignedAt,
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Assigns a user to a loaded Task document after enforcing project membership.
+ * Shared by single-task assignment and Module 08 bulk assignment operations.
+ */
+export async function assignUserToTaskDocument(
+  task: ITask,
+  targetUserId: string
+): Promise<TaskAssigneeDTO> {
+  const targetUser = await User.findById(targetUserId);
+  if (!targetUser) {
+    throw AppError.notFound('User not found');
+  }
+
+  const projectMember = await isProjectMember(task.project.toString(), targetUserId);
+  if (!projectMember) {
+    throw AppError.badRequest(
+      'Only members of this task\'s project may be assigned to it',
+      { projectId: task.project.toString(), userId: targetUserId },
+      'NOT_PROJECT_MEMBER'
+    );
+  }
+
+  const existing = await TaskAssignment.findOne({
+    task: task._id,
+    user: targetUser._id,
+  });
+  if (existing) {
+    throw AppError.conflict('User is already assigned to this task');
+  }
+
+  const assignment = await TaskAssignment.create({
+    task: task._id,
+    user: targetUser._id,
+  });
+
+  return {
+    user: targetUser.toPublicJSON(),
+    assignedAt: assignment.assignedAt,
+  };
+}
+
+/**
+ * Assigns a project member to a task.
+ */
+export async function assignUserToTask(
+  taskId: string,
+  targetUserId: string,
+  user: AuthenticatedUser
+): Promise<TaskAssigneeDTO> {
+  const task = await getAccessibleTask(taskId, user);
+  return assignUserToTaskDocument(task, targetUserId);
+}
+
+/**
+ * Unassigns a user from a task.
+ */
+export async function unassignUserFromTask(
+  taskId: string,
+  targetUserId: string,
+  user: AuthenticatedUser
+): Promise<void> {
+  const task = await getAccessibleTask(taskId, user);
+
+  const removed = await TaskAssignment.findOneAndDelete({
+    task: task._id,
+    user: targetUserId,
+  });
+  if (!removed) {
+    throw AppError.notFound('User is not assigned to this task');
+  }
+}
+
+/**
+ * Lists all tasks assigned to the current user across all accessible projects
+ * (excluding archived projects by default unless includeArchived is true).
+ */
+export async function listMyAssignedTasks(
+  userId: string,
+  includeArchived = false
+): Promise<TaskDTO[]> {
+  const assignments = await TaskAssignment.find({ user: userId })
+    .select('task')
+    .lean();
+
+  if (assignments.length === 0) {
+    return [];
+  }
+
+  const taskIds = assignments.map((assignment) => assignment.task);
+  const tasks = await Task.find({ _id: { $in: taskIds } })
+    .populate('project', 'key name archived')
+    .sort({ updatedAt: -1 });
+
+  const visibleTasks = includeArchived
+    ? tasks
+    : tasks.filter(
+        (task) => !isPopulatedProject(task.project) || !task.project.archived
+      );
+
+  return serializeTasksBatch(visibleTasks);
 }

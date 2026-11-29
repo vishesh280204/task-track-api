@@ -4,6 +4,7 @@ import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import {
   AddDependencyInput,
+  AssignTaskUserInput,
   CreateTaskInput,
   UpdateTaskInput,
   UpdateTaskStatusInput,
@@ -137,6 +138,52 @@ export const removeTaskDependency = asyncHandler(
     res.status(200).json({
       success: true,
       data: { message: 'Blocking dependency removed' },
+    });
+  }
+);
+
+export const listTaskAssignees = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const assignees = await taskService.listTaskAssignees(req.params.id, req.user);
+
+    res.status(200).json({
+      success: true,
+      data: { assignees },
+    });
+  }
+);
+
+export const assignTaskUser = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const { userId } = req.body as AssignTaskUserInput;
+    const assignee = await taskService.assignUserToTask(req.params.id, userId, req.user);
+
+    res.status(201).json({
+      success: true,
+      data: { assignee },
+    });
+  }
+);
+
+export const unassignTaskUser = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    await taskService.unassignUserFromTask(req.params.id, req.params.userId, req.user);
+
+    res.status(200).json({
+      success: true,
+      data: { message: 'User unassigned from task' },
     });
   }
 );
