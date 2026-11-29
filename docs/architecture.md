@@ -3,11 +3,11 @@
 ## Moving Pieces and How They Talk
 
 1. **Frontend SPA (`/frontend`, planned):** React 18 + Vite + TypeScript single-page application using Tailwind CSS, shadcn/ui, TanStack Query, and Zustand. Communicates with the backend exclusively via HTTPS REST JSON endpoints under `/api/*` using `Authorization: Bearer <token>` headers.
-2. **Backend REST API (`/backend`, `task-track-api` — Modules 01–04 implemented):** Node.js + Express + TypeScript server structured in layers:
+2. **Backend REST API (`/backend`, `task-track-api` — Modules 01–05 implemented):** Node.js + Express + TypeScript server structured in layers:
    - `config/`: Zod environment variable validation (`env.ts`, including DB, CORS, and JWT secrets) and Mongoose connection management (`db.ts`)
    - `routes/`, `validators/`, & `controllers/`: HTTP routing, Zod request validation (`validateBody`, `validateParams`, `validateQuery`), and request/response handling (`/api/health`, `/api/auth/*`, `/api/projects/*`, `/api/tasks/*`, `/api/users`)
    - `middleware/`: Security headers (`helmet`), CORS (`cors`), gzip compression (`compression`), HTTP logging (`morgan`), JWT authentication (`authenticate`), role enforcement (`requireRole`), 404 forwarding (`notFoundHandler`), and unified error formatting (`errorHandler`)
-   - `services/` & `models/`: Business logic (`auth.service.ts`, `token.service.ts`, `project.service.ts`, `task.service.ts`) and Mongoose schemas (`User.ts`, `Project.ts`, `ProjectMember.ts`, `Task.ts`, `TaskDependency.ts`; remaining domain models in Modules 06–11)
+   - `services/` & `models/`: Business logic (`auth.service.ts`, `token.service.ts`, `project.service.ts`, `task.service.ts`, `taskLifecycle.service.ts`) and Mongoose schemas (`User.ts`, `Project.ts`, `ProjectMember.ts`, `Task.ts`, `TaskDependency.ts`; remaining domain models in Modules 06–11)
    - `utils/`: `AppError` operational error class and `asyncHandler` promise wrapper
 3. **Database (MongoDB):** Managed via Mongoose ODM (`maxPoolSize: 10`, `serverSelectionTimeoutMS: 5000`). All state persistence, indexing, and aggregations run against MongoDB collections.
 
@@ -28,11 +28,12 @@
 4. `authenticate` attaches `{ id, name, email, role }` to `req.user` (and downstream routes using `requireRole('manager')` reject non-managers with `403 FORBIDDEN`).
 5. `auth.controller.ts#getMe` calls `authService.getCurrentUser(req.user.id)` and returns `200 OK` with `{ success: true, data: { user } }` (never exposing `passwordHash`).
 
-### Target Domain Request Path (Planned — Module 05: Move Task to Done)
-1. User clicks "Move to Done" -> React sends `PATCH /api/tasks/:id/status` with `{ status: "Done" }`.
-2. Express validates JWT (`auth` middleware) and project membership (`roleGuard`).
-3. Task lifecycle service verifies the current state is `InReview` and checks `TaskDependency` records to ensure no blocking task is unfinished.
-4. On valid transition, MongoDB updates the task status and inserts an immutable `HistoryEntry`; on invalid move, `AppError.badRequest` returns `400` explaining why.
+### Currently Implemented — `PATCH /api/tasks/:id/status` (Move Task to Done)
+1. Client sends `PATCH /api/tasks/:id/status` with `{ status: "Done" }` and `Authorization: Bearer <accessToken>`.
+2. Express runs security/parsing middleware (`helmet`, `cors`, `compression`, `express.json`), then `authenticate`, `validateParams(taskIdParamSchema)`, and `validateBody(updateTaskStatusSchema)`.
+3. `task.controller.ts#updateTaskStatus` invokes `taskService.transitionTaskStatus`, which verifies the caller belongs to the task's project (or is a manager) via `assertProjectAccess`.
+4. `applyTaskStatusTransition` fetches `TaskDependency` blockers and calls `validateStatusTransition` (`src/services/taskLifecycle.service.ts`), verifying the task is in `InReview` and all blockers are `Done`.
+5. On a legal move, MongoDB updates `status`, `preBlockedStatus`, and `completedAt`, returning `200 OK` with updated `allowedTransitions` (`["Backlog"]`); on an illegal move or unfinished blocker, `AppError.badRequest` returns `400` explaining why. (Immutable `HistoryEntry` recording will be attached here in Module 10.)
 
 ## What We Decided Not to Build (and Why)
 

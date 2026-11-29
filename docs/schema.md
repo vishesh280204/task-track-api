@@ -28,7 +28,7 @@
 - `joinedAt`: `Date` (default `Date.now`)
 - Indexes: compound unique `{ project: 1, user: 1 }`, plus `{ user: 1 }`
 
-### 4. `tasks` (`Task`) — ✅ Implemented (Module 04; status rules in Module 05)
+### 4. `tasks` (`Task`) — ✅ Implemented (Modules 04–05)
 - `_id`: `ObjectId` (PK)
 - `project`: `ObjectId` (FK -> `Project`, required)
 - `title`: `String` (required, trimmed, min 2, max 200)
@@ -37,6 +37,7 @@
 - `preBlockedStatus`: `String | null` (`"InProgress" | "InReview" | null`, default `null`)
 - `priority`: `String` (`"Low" | "Medium" | "High" | "Critical"`, default `"Medium"`)
 - `dueDate`: `Date | null` (default `null`)
+- `completedAt`: `Date | null` (default `null`; set when entering `Done`, cleared on reopen to `Backlog`)
 - `position`: `Number` (default `0`)
 - `createdAt`, `updatedAt`: `Date` (Mongoose `timestamps: true`)
 - Indexes: `{ project: 1, status: 1 }`, `{ dueDate: 1, status: 1 }`, `{ project: 1, position: 1, createdAt: -1 }`

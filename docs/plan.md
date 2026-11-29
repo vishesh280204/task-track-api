@@ -28,7 +28,8 @@ Work is split into separate backend (`/backend`, `01_api_*` branches) and fronte
 | `02_api_auth` | 1 hr | ~15 min | Done | `User` model, bcrypt hashing, JWT access/refresh tokens, `/api/auth/*`, `authenticate` & `requireRole`, 38 tests passing |
 | `03_api_projects` | 1 hr | ~10 min | Done | `Project` & `ProjectMember` models, CRUD, archive/restore, member roster & visibility, `/api/users`, 48 tests passing |
 | `04_api_tasks_crud` | 1 hr | ~10 min | Done | `Task` & `TaskDependency` models, project-scoped CRUD, manager-only delete, same-project blocking deps, 57 tests passing |
-| `05_api_task_lifecycle` – `12_api_seed_deploy` | ~6 hr | — | Pending | Scheduled next |
+| `05_api_task_lifecycle` | 1 hr | ~8 min | Done | Lifecycle state machine, `preBlockedStatus` restore, blocker-`Done` guard, `allowedTransitions`, 65 tests passing |
+| `06_api_assignments` – `12_api_seed_deploy` | ~5 hr | — | Pending | Scheduled next |
 | `01_ui_setup` – `11_ui_polish_deploy` | ~8 hr | — | Pending | After backend completion |
 
 ## What Was Cut When Running Short
