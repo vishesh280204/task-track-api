@@ -28,7 +28,9 @@ export interface TaskDTO {
   preBlockedStatus: PreBlockedStatus | null;
   priority: TaskPriority;
   dueDate: Date | null;
+  completedAt: Date | null;
   position: number;
+  allowedTransitions: TaskStatus[];
   blockedBy: TaskBlockerSummary[];
   assignees: PublicUser[];
   createdAt: Date;

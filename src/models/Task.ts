@@ -10,6 +10,7 @@ export interface ITask extends Document {
   preBlockedStatus: PreBlockedStatus | null;
   priority: TaskPriority;
   dueDate: Date | null;
+  completedAt: Date | null;
   position: number;
   createdAt: Date;
   updatedAt: Date;
@@ -53,6 +54,10 @@ const taskSchema = new Schema<ITask>(
       required: true,
     },
     dueDate: {
+      type: Date,
+      default: null,
+    },
+    completedAt: {
       type: Date,
       default: null,
     },
