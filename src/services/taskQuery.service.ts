@@ -19,7 +19,7 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-async function resolveVisibleProjectIds(
+export async function resolveVisibleProjectIds(
   user: AuthenticatedUser,
   requestedProjectId?: string,
   includeArchived = false
