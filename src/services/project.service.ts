@@ -1,6 +1,8 @@
 import mongoose, { FilterQuery } from 'mongoose';
 import { IProject, Project } from '../models/Project';
 import { ProjectMember } from '../models/ProjectMember';
+import { Task } from '../models/Task';
+import { TaskAssignment } from '../models/TaskAssignment';
 import { IUser, User } from '../models/User';
 import { AuthenticatedUser } from '../types/auth.types';
 import {
@@ -102,14 +104,22 @@ export async function assertProjectAccess(
 }
 
 /**
- * Hook invoked when a member is removed from a project so downstream task
- * assignments in that project are cleaned up (wired in Module 06).
+ * Removes all task assignments for a user across tasks belonging to the given project.
  */
 async function cascadeUnassignFromProjectTasks(
-  _projectId: string,
-  _userId: string
+  projectId: string,
+  userId: string
 ): Promise<void> {
-  // TaskAssignment collection is introduced in Module 06 (06_api_assignments).
+  const projectTasks = await Task.find({ project: projectId }).select('_id').lean();
+  if (projectTasks.length === 0) {
+    return;
+  }
+
+  const taskIds = projectTasks.map((task) => task._id);
+  await TaskAssignment.deleteMany({
+    task: { $in: taskIds },
+    user: userId,
+  });
 }
 
 /**

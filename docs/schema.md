@@ -1,6 +1,6 @@
 # Schema
 
-> **Implementation status (Module 04):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), `projectmembers` (`ProjectMember`), `tasks` (`Task`), and `taskdependencies` (`TaskDependency`) are implemented. Remaining domain collections below will be implemented incrementally across Modules 06–11.
+> **Implementation status (Module 06):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), `projectmembers` (`ProjectMember`), `tasks` (`Task`), `taskassignments` (`TaskAssignment`), and `taskdependencies` (`TaskDependency`) are implemented. Remaining domain collections (`HistoryEntry`, `Alert`) will be implemented in Modules 10–11.
 
 ## Collections & Fields
 
@@ -42,11 +42,12 @@
 - `createdAt`, `updatedAt`: `Date` (Mongoose `timestamps: true`)
 - Indexes: `{ project: 1, status: 1 }`, `{ dueDate: 1, status: 1 }`, `{ project: 1, position: 1, createdAt: -1 }`
 
-### 5. `taskassignments` (`TaskAssignment`) — Module 06
+### 5. `taskassignments` (`TaskAssignment`) — ✅ Implemented (Module 06)
 - `_id`: `ObjectId` (PK)
 - `task`: `ObjectId` (FK -> `Task`, required)
 - `user`: `ObjectId` (FK -> `User`, required)
-- `assignedAt`: `Date`
+- `assignedAt`: `Date` (default `Date.now`)
+- Indexes: compound unique `{ task: 1, user: 1 }`, plus `{ user: 1 }`
 
 ### 6. `taskdependencies` (`TaskDependency`) — ✅ Implemented (Module 04)
 - `_id`: `ObjectId` (PK)

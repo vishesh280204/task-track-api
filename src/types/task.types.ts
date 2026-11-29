@@ -46,3 +46,8 @@ export interface TaskDependencyDTO {
   taskId: string;
   blockedBy: TaskBlockerSummary;
 }
+
+export interface TaskAssigneeDTO {
+  user: PublicUser;
+  assignedAt: Date;
+}
