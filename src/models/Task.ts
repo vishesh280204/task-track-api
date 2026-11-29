@@ -82,5 +82,6 @@ const taskSchema = new Schema<ITask>(
 taskSchema.index({ project: 1, status: 1 });
 taskSchema.index({ dueDate: 1, status: 1 });
 taskSchema.index({ project: 1, position: 1, createdAt: -1 });
+taskSchema.index({ project: 1, updatedAt: -1 });
 
 export const Task = mongoose.model<ITask>('Task', taskSchema);
