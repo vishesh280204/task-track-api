@@ -1,39 +1,33 @@
 import { ITask, Task } from '../models/Task';
-import { TaskAssignment } from '../models/TaskAssignment';
 import { AuthenticatedUser } from '../types/auth.types';
 import { BulkTaskResponse, BulkTaskResultItem } from '../types/task.types';
 import { AppError } from '../utils/AppError';
 import { BulkTasksInput } from '../validators/task.validator';
 import { assertProjectAccess } from './project.service';
 import {
+  applyTaskFieldUpdates,
   applyTaskStatusTransition,
   assignUserToTaskDocument,
+  unassignUserFromTaskDocument,
 } from './task.service';
 
 async function executeActionOnTask(
   task: ITask,
-  input: BulkTasksInput
+  input: BulkTasksInput,
+  actorId: string
 ): Promise<void> {
   switch (input.action) {
     case 'status':
-      await applyTaskStatusTransition(task, input.value);
+      await applyTaskStatusTransition(task, input.value, actorId);
       return;
     case 'assign':
-      await assignUserToTaskDocument(task, input.value);
+      await assignUserToTaskDocument(task, input.value, actorId);
       return;
-    case 'unassign': {
-      const removed = await TaskAssignment.findOneAndDelete({
-        task: task._id,
-        user: input.value,
-      });
-      if (!removed) {
-        throw AppError.notFound('User is not assigned to this task');
-      }
+    case 'unassign':
+      await unassignUserFromTaskDocument(task, input.value, actorId);
       return;
-    }
     case 'dueDate':
-      task.dueDate = input.value;
-      await task.save();
+      await applyTaskFieldUpdates(task, { dueDate: input.value }, actorId);
       return;
   }
 }
@@ -58,7 +52,7 @@ export async function bulkUpdateTasks(
       }
 
       await assertProjectAccess(task.project.toString(), user);
-      await executeActionOnTask(task, input);
+      await executeActionOnTask(task, input, user.id);
 
       results.push({ taskId, success: true });
       succeeded += 1;

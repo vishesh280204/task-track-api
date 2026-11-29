@@ -17,6 +17,7 @@ import {
   ListProjectsQuery,
   UpdateProjectInput,
 } from '../validators/project.validator';
+import { recordHistoryEntries, toHistoryUserSnapshot } from './history.service';
 
 function isPopulatedUser(value: unknown): value is IUser {
   return (
@@ -104,11 +105,13 @@ export async function assertProjectAccess(
 }
 
 /**
- * Removes all task assignments for a user across tasks belonging to the given project.
+ * Removes all task assignments for a user across tasks belonging to the given project
+ * and records an immutable 'unassigned' history entry on each affected task.
  */
 async function cascadeUnassignFromProjectTasks(
   projectId: string,
-  userId: string
+  userId: string,
+  actorId: string
 ): Promise<void> {
   const projectTasks = await Task.find({ project: projectId }).select('_id').lean();
   if (projectTasks.length === 0) {
@@ -116,10 +119,38 @@ async function cascadeUnassignFromProjectTasks(
   }
 
   const taskIds = projectTasks.map((task) => task._id);
-  await TaskAssignment.deleteMany({
+  const existingAssignments = await TaskAssignment.find({
     task: { $in: taskIds },
     user: userId,
-  });
+  })
+    .select('task')
+    .lean();
+
+  if (existingAssignments.length === 0) {
+    return;
+  }
+
+  const [removedUser] = await Promise.all([
+    User.findById(userId).select('name email'),
+    TaskAssignment.deleteMany({
+      _id: { $in: existingAssignments.map((assignment) => assignment._id) },
+    }),
+  ]);
+
+  const targetSnapshot = removedUser
+    ? toHistoryUserSnapshot(removedUser)
+    : { id: userId, name: 'Unknown User', email: '' };
+
+  await recordHistoryEntries(
+    existingAssignments.map((assignment) => ({
+      taskId: assignment.task,
+      userId: actorId,
+      action: 'unassigned',
+      field: 'assignee',
+      oldValue: targetSnapshot,
+      newValue: null,
+    }))
+  );
 }
 
 /**
@@ -328,7 +359,8 @@ export async function addProjectMember(
  */
 export async function removeProjectMember(
   projectId: string,
-  userId: string
+  userId: string,
+  actorId: string
 ): Promise<void> {
   const project = await Project.findById(projectId);
   if (!project) {
@@ -343,5 +375,5 @@ export async function removeProjectMember(
     throw AppError.notFound('User is not a member of this project');
   }
 
-  await cascadeUnassignFromProjectTasks(projectId, userId);
+  await cascadeUnassignFromProjectTasks(projectId, userId, actorId);
 }
