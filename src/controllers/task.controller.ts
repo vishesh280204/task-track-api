@@ -1,11 +1,14 @@
 import { Request, Response } from 'express';
 import * as taskService from '../services/task.service';
+import * as taskBulkService from '../services/taskBulk.service';
 import * as taskQueryService from '../services/taskQuery.service';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
+import { formatCsvRow, TASK_CSV_HEADERS, taskToCsvRow } from '../utils/csv';
 import {
   AddDependencyInput,
   AssignTaskUserInput,
+  BulkTasksInput,
   CreateTaskInput,
   ListTasksQuery,
   UpdateTaskInput,
@@ -20,6 +23,43 @@ export const listTasks = asyncHandler(
 
     const query = req.query as unknown as ListTasksQuery;
     const result = await taskQueryService.queryTasks(req.user, query);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  }
+);
+
+export const exportTasksCsv = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const query = req.query as unknown as ListTasksQuery;
+    const tasks = await taskQueryService.queryAllFilteredTasks(req.user, query);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="tasks-export.csv"');
+    res.status(200);
+
+    res.write(formatCsvRow(TASK_CSV_HEADERS));
+    for (const task of tasks) {
+      res.write(taskToCsvRow(task));
+    }
+    res.end();
+  }
+);
+
+export const bulkUpdateTasks = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    const input = req.body as BulkTasksInput;
+    const result = await taskBulkService.bulkUpdateTasks(input, req.user);
 
     res.status(200).json({
       success: true,

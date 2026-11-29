@@ -2,8 +2,10 @@ import { Router } from 'express';
 import {
   addTaskDependency,
   assignTaskUser,
+  bulkUpdateTasks,
   createTask,
   deleteTask,
+  exportTasksCsv,
   getTaskById,
   listProjectTasks,
   listTaskAssignees,
@@ -18,7 +20,9 @@ import { validateBody, validateParams, validateQuery } from '../middleware/valid
 import {
   addDependencySchema,
   assignTaskUserSchema,
+  bulkTasksSchema,
   createTaskSchema,
+  exportTasksQuerySchema,
   listTasksQuerySchema,
   projectTasksParamSchema,
   taskAssigneeParamsSchema,
@@ -47,6 +51,8 @@ const taskRoutes = Router();
 
 taskRoutes.use(authenticate);
 taskRoutes.get('/', validateQuery(listTasksQuerySchema), listTasks);
+taskRoutes.get('/export', validateQuery(exportTasksQuerySchema), exportTasksCsv);
+taskRoutes.patch('/bulk', validateBody(bulkTasksSchema), bulkUpdateTasks);
 taskRoutes.get('/:id', validateParams(taskIdParamSchema), getTaskById);
 taskRoutes.put(
   '/:id',
