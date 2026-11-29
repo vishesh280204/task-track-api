@@ -91,3 +91,9 @@ Log of technical decisions made during implementation. (Entries 1–4 captured d
 - **Chose:** Synchronizing overdue alerts on demand via `Alert.bulkWrite` (`$setOnInsert` on unique `{ task: 1, user: 1 }`) across active non-archived projects, paired with `Alert.deleteMany({ task })` inside `applyTaskFieldUpdates` when `dueDate` changes (plus `dueDateSnapshot` mismatch fallback during sync) and cleanup hooks on unassign/member-removal/task-delete.
 - **Rejected:** Polling background cron jobs on free-tier instances or plain `Alert.create()` loops during request handling.
 - **Why:** Concurrent `GET /api/alerts` and `GET /api/alerts/count` requests from the navbar badge and alerts view remain duplicate-safe without background workers, archived/completed tasks immediately stay hidden, and any single or bulk `dueDate` edit cleanly re-triggers previously dismissed alerts.
+
+## Decision 16 — Idempotent Seed Script with Native Reset & Relative ISO-Week Offsets
+
+- **Chose:** Exporting `seedDatabase({ reset })` from `src/seed.ts` with default idempotency (skipping if demo emails already exist), opt-in `--reset` clearing `HistoryEntry.collection.deleteMany({})` at the driver level while keeping Mongoose ODM immutability guards intact, and computing task `completedAt`/`dueDate` relative to `getIsoWeekStart(new Date())`.
+- **Rejected:** Hardcoding calendar dates that go stale across weeks, blindly wiping existing data on default `npm run seed`, or weakening `HistoryEntry` schema guards for seed resets.
+- **Why:** Re-running `npm run seed` on deploy restarts never duplicates users/projects, demo dashboards always display live `dueThisWeek`, `completedThisWeek`, and 8-week completion trend data regardless of when seeded, and `seedDatabase()` stays directly testable in Jest.
