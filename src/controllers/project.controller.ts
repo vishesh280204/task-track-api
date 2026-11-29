@@ -119,7 +119,15 @@ export const addProjectMember = asyncHandler(
 
 export const removeProjectMember = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
-    await projectService.removeProjectMember(req.params.id, req.params.userId);
+    if (!req.user) {
+      throw AppError.unauthorized();
+    }
+
+    await projectService.removeProjectMember(
+      req.params.id,
+      req.params.userId,
+      req.user.id
+    );
 
     res.status(200).json({
       success: true,

@@ -5,6 +5,7 @@ import { TaskAssignment } from '../models/TaskAssignment';
 import { TaskDependency } from '../models/TaskDependency';
 import { IUser, User } from '../models/User';
 import { AuthenticatedUser, PublicUser } from '../types/auth.types';
+import { HistoryEntryDTO, RecordHistoryInput } from '../types/history.types';
 import {
   TaskAssigneeDTO,
   TaskBlockerSummary,
@@ -15,7 +16,14 @@ import {
   TaskStatus,
 } from '../types/task.types';
 import { AppError } from '../utils/AppError';
+import { AddTaskCommentInput } from '../validators/history.validator';
 import { CreateTaskInput, UpdateTaskInput } from '../validators/task.validator';
+import {
+  listHistoryEntriesByTask,
+  recordHistoryEntries,
+  recordHistoryEntry,
+  toHistoryUserSnapshot,
+} from './history.service';
 import { assertProjectAccess, isProjectMember } from './project.service';
 import {
   getAllowedTransitions,
@@ -295,6 +303,12 @@ export async function createTask(
     }
   }
 
+  await recordHistoryEntry({
+    taskId: task._id,
+    userId: user.id,
+    action: 'created',
+  });
+
   await task.populate('project', 'key name archived');
   return serializeTask(task, blockerSummaries);
 }
@@ -351,6 +365,74 @@ export async function getTaskById(
   };
 }
 
+function areDatesEqual(a: Date | null, b: Date | null): boolean {
+  return (a ? a.getTime() : null) === (b ? b.getTime() : null);
+}
+
+/**
+ * Applies editable field changes to a loaded Task document and appends
+ * one immutable 'field_change' history entry per actually modified field.
+ * Shared by single-task updates and bulk due-date updates.
+ */
+export async function applyTaskFieldUpdates(
+  task: ITask,
+  input: UpdateTaskInput,
+  actorId: string
+): Promise<void> {
+  const historyChanges: RecordHistoryInput[] = [];
+
+  if (input.title !== undefined && input.title !== task.title) {
+    historyChanges.push({
+      taskId: task._id,
+      userId: actorId,
+      action: 'field_change',
+      field: 'title',
+      oldValue: task.title,
+      newValue: input.title,
+    });
+    task.title = input.title;
+  }
+
+  if (input.description !== undefined && input.description !== task.description) {
+    historyChanges.push({
+      taskId: task._id,
+      userId: actorId,
+      action: 'field_change',
+      field: 'description',
+      oldValue: task.description,
+      newValue: input.description,
+    });
+    task.description = input.description;
+  }
+
+  if (input.priority !== undefined && input.priority !== task.priority) {
+    historyChanges.push({
+      taskId: task._id,
+      userId: actorId,
+      action: 'field_change',
+      field: 'priority',
+      oldValue: task.priority,
+      newValue: input.priority,
+    });
+    task.priority = input.priority;
+  }
+
+  if (input.dueDate !== undefined && !areDatesEqual(task.dueDate ?? null, input.dueDate)) {
+    historyChanges.push({
+      taskId: task._id,
+      userId: actorId,
+      action: 'field_change',
+      field: 'dueDate',
+      oldValue: task.dueDate ?? null,
+      newValue: input.dueDate,
+    });
+    task.dueDate = input.dueDate;
+  }
+
+  await task.save();
+  await recordHistoryEntries(historyChanges);
+}
+
 /**
  * Updates editable fields (title, description, priority, dueDate) on a task.
  */
@@ -360,21 +442,8 @@ export async function updateTask(
   user: AuthenticatedUser
 ): Promise<TaskDTO> {
   const task = await getAccessibleTask(taskId, user);
+  await applyTaskFieldUpdates(task, input, user.id);
 
-  if (input.title !== undefined) {
-    task.title = input.title;
-  }
-  if (input.description !== undefined) {
-    task.description = input.description;
-  }
-  if (input.priority !== undefined) {
-    task.priority = input.priority;
-  }
-  if (input.dueDate !== undefined) {
-    task.dueDate = input.dueDate;
-  }
-
-  await task.save();
   await task.populate('project', 'key name archived');
 
   const [blockedBy, assigneesByTaskId] = await Promise.all([
@@ -385,16 +454,18 @@ export async function updateTask(
 }
 
 /**
- * Applies a validated lifecycle transition to a loaded Task document.
+ * Applies a validated lifecycle transition to a loaded Task document and logs history.
  * Shared by single-task status updates and Module 08 bulk status actions.
  */
 export async function applyTaskStatusTransition(
   task: ITask,
-  targetStatus: TaskStatus
+  targetStatus: TaskStatus,
+  actorId: string
 ): Promise<TaskDTO> {
   const blockedBy = await getTaskBlockers(task._id);
   const unfinishedBlockers = blockedBy.filter((blocker) => blocker.status !== 'Done');
 
+  const previousStatus = task.status;
   const outcome = validateStatusTransition(
     task.status,
     targetStatus,
@@ -408,6 +479,16 @@ export async function applyTaskStatusTransition(
   task.completedAt = outcome.nextCompletedAt;
 
   await task.save();
+
+  await recordHistoryEntry({
+    taskId: task._id,
+    userId: actorId,
+    action: 'status_change',
+    field: 'status',
+    oldValue: previousStatus,
+    newValue: outcome.nextStatus,
+  });
+
   await task.populate('project', 'key name archived');
 
   const assigneesByTaskId = await getAssigneesByTaskIds([task._id]);
@@ -423,7 +504,7 @@ export async function transitionTaskStatus(
   user: AuthenticatedUser
 ): Promise<TaskDTO> {
   const task = await getAccessibleTask(taskId, user);
-  return applyTaskStatusTransition(task, targetStatus);
+  return applyTaskStatusTransition(task, targetStatus, user.id);
 }
 
 /**
@@ -467,6 +548,18 @@ export async function addTaskDependency(
     blockedBy: blockerTask._id,
   });
 
+  await recordHistoryEntry({
+    taskId: targetTask._id,
+    userId: user.id,
+    action: 'field_change',
+    field: 'blockedBy',
+    oldValue: null,
+    newValue: {
+      id: blockerTask._id.toString(),
+      title: blockerTask.title,
+    },
+  });
+
   return {
     id: dependency._id.toString(),
     taskId: targetTask._id.toString(),
@@ -484,13 +577,28 @@ export async function removeTaskDependency(
 ): Promise<void> {
   const targetTask = await getAccessibleTask(taskId, user);
 
-  const removed = await TaskDependency.findOneAndDelete({
-    task: targetTask._id,
-    blockedBy: blockerId,
-  });
+  const [blockerTask, removed] = await Promise.all([
+    Task.findById(blockerId).select('title'),
+    TaskDependency.findOneAndDelete({
+      task: targetTask._id,
+      blockedBy: blockerId,
+    }),
+  ]);
   if (!removed) {
     throw AppError.notFound('Blocking dependency not found');
   }
+
+  await recordHistoryEntry({
+    taskId: targetTask._id,
+    userId: user.id,
+    action: 'field_change',
+    field: 'blockedBy',
+    oldValue: {
+      id: blockerId,
+      title: blockerTask?.title ?? blockerId,
+    },
+    newValue: null,
+  });
 }
 
 /**
@@ -525,7 +633,8 @@ export async function listTaskAssignees(
  */
 export async function assignUserToTaskDocument(
   task: ITask,
-  targetUserId: string
+  targetUserId: string,
+  actorId: string
 ): Promise<TaskAssigneeDTO> {
   const targetUser = await User.findById(targetUserId);
   if (!targetUser) {
@@ -554,6 +663,15 @@ export async function assignUserToTaskDocument(
     user: targetUser._id,
   });
 
+  await recordHistoryEntry({
+    taskId: task._id,
+    userId: actorId,
+    action: 'assigned',
+    field: 'assignee',
+    oldValue: null,
+    newValue: toHistoryUserSnapshot(targetUser),
+  });
+
   return {
     user: targetUser.toPublicJSON(),
     assignedAt: assignment.assignedAt,
@@ -569,7 +687,37 @@ export async function assignUserToTask(
   user: AuthenticatedUser
 ): Promise<TaskAssigneeDTO> {
   const task = await getAccessibleTask(taskId, user);
-  return assignUserToTaskDocument(task, targetUserId);
+  return assignUserToTaskDocument(task, targetUserId, user.id);
+}
+
+/**
+ * Unassigns a user from a loaded Task document and records an immutable history entry.
+ * Shared by single-task unassignment and Module 08 bulk unassign operations.
+ */
+export async function unassignUserFromTaskDocument(
+  task: ITask,
+  targetUserId: string,
+  actorId: string
+): Promise<void> {
+  const removed = await TaskAssignment.findOneAndDelete({
+    task: task._id,
+    user: targetUserId,
+  });
+  if (!removed) {
+    throw AppError.notFound('User is not assigned to this task');
+  }
+
+  const targetUser = await User.findById(targetUserId).select('name email');
+  await recordHistoryEntry({
+    taskId: task._id,
+    userId: actorId,
+    action: 'unassigned',
+    field: 'assignee',
+    oldValue: targetUser
+      ? toHistoryUserSnapshot(targetUser)
+      : { id: targetUserId, name: 'Unknown User', email: '' },
+    newValue: null,
+  });
 }
 
 /**
@@ -581,14 +729,35 @@ export async function unassignUserFromTask(
   user: AuthenticatedUser
 ): Promise<void> {
   const task = await getAccessibleTask(taskId, user);
+  await unassignUserFromTaskDocument(task, targetUserId, user.id);
+}
 
-  const removed = await TaskAssignment.findOneAndDelete({
-    task: task._id,
-    user: targetUserId,
+/**
+ * Lists the full chronological history timeline (mutations and comments) for a task.
+ */
+export async function listTaskHistory(
+  taskId: string,
+  user: AuthenticatedUser
+): Promise<HistoryEntryDTO[]> {
+  const task = await getAccessibleTask(taskId, user);
+  return listHistoryEntriesByTask(task._id);
+}
+
+/**
+ * Appends an immutable comment entry to a task's timeline.
+ */
+export async function addTaskComment(
+  taskId: string,
+  input: AddTaskCommentInput,
+  user: AuthenticatedUser
+): Promise<HistoryEntryDTO> {
+  const task = await getAccessibleTask(taskId, user);
+  return recordHistoryEntry({
+    taskId: task._id,
+    userId: user.id,
+    action: 'comment',
+    comment: input.comment,
   });
-  if (!removed) {
-    throw AppError.notFound('User is not assigned to this task');
-  }
 }
 
 /**

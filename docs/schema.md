@@ -1,6 +1,6 @@
 # Schema
 
-> **Implementation status (Module 06):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), `projectmembers` (`ProjectMember`), `tasks` (`Task`), `taskassignments` (`TaskAssignment`), and `taskdependencies` (`TaskDependency`) are implemented. Remaining domain collections (`HistoryEntry`, `Alert`) will be implemented in Modules 10–11.
+> **Implementation status (Module 10):** Database connection pooling (`src/config/db.ts`), Mongoose error mapping (`src/middleware/errorHandler.ts`), `users` (`User`), `projects` (`Project`), `projectmembers` (`ProjectMember`), `tasks` (`Task`), `taskassignments` (`TaskAssignment`), `taskdependencies` (`TaskDependency`), and immutable `historyentries` (`HistoryEntry`) are implemented. Remaining domain collection (`Alert`) will be implemented in Module 11.
 
 ## Collections & Fields
 
@@ -55,16 +55,17 @@
 - `blockedBy`: `ObjectId` (FK -> `Task`, the blocking task, required)
 - Indexes: compound unique `{ task: 1, blockedBy: 1 }`, plus `{ blockedBy: 1 }`
 
-### 7. `historyentries` (`HistoryEntry`) — Module 10
+### 7. `historyentries` (`HistoryEntry`) — ✅ Implemented (Module 10)
 - `_id`: `ObjectId` (PK)
-- `task`: `ObjectId` (FK -> `Task`, required)
-- `user`: `ObjectId` (FK -> `User`, actor)
-- `action`: `String` (`"created" | "status_change" | "field_change" | "assigned" | "unassigned" | "comment"`)
-- `field`: `String | null`
-- `oldValue`: `Mixed | null`
-- `newValue`: `Mixed | null`
-- `comment`: `String | null`
-- `createdAt`: `Date` (immutable)
+- `task`: `ObjectId` (FK -> `Task`, required, immutable)
+- `user`: `ObjectId` (FK -> `User`, actor, required, immutable)
+- `action`: `String` (`"created" | "status_change" | "field_change" | "assigned" | "unassigned" | "comment"`, immutable)
+- `field`: `String | null` (immutable, default `null`)
+- `oldValue`: `Mixed | null` (immutable, default `null`)
+- `newValue`: `Mixed | null` (immutable, default `null`)
+- `comment`: `String | null` (trimmed, max 2000, immutable, default `null`)
+- `createdAt`: `Date` (immutable, no `updatedAt`)
+- Index: `{ task: 1, createdAt: 1 }` plus schema `pre` hooks blocking non-new `save`, `update*`, `replaceOne`, `delete*`, and `findOneAnd*`
 
 ### 8. `alerts` (`Alert`) — Module 11
 - `_id`: `ObjectId` (PK)

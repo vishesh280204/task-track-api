@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  addTaskComment,
   addTaskDependency,
   assignTaskUser,
   bulkUpdateTasks,
@@ -7,6 +8,7 @@ import {
   deleteTask,
   exportTasksCsv,
   getTaskById,
+  getTaskHistory,
   listProjectTasks,
   listTaskAssignees,
   listTasks,
@@ -17,6 +19,7 @@ import {
 } from '../controllers/task.controller';
 import { authenticate, requireRole } from '../middleware/auth';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
+import { addTaskCommentSchema } from '../validators/history.validator';
 import {
   addDependencySchema,
   assignTaskUserSchema,
@@ -98,6 +101,17 @@ taskRoutes.delete(
   '/:id/assignees/:userId',
   validateParams(taskAssigneeParamsSchema),
   unassignTaskUser
+);
+taskRoutes.get(
+  '/:id/history',
+  validateParams(taskIdParamSchema),
+  getTaskHistory
+);
+taskRoutes.post(
+  '/:id/comments',
+  validateParams(taskIdParamSchema),
+  validateBody(addTaskCommentSchema),
+  addTaskComment
 );
 
 export default taskRoutes;
