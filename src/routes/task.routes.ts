@@ -7,17 +7,19 @@ import {
   getTaskById,
   listProjectTasks,
   listTaskAssignees,
+  listTasks,
   removeTaskDependency,
   unassignTaskUser,
   updateTask,
   updateTaskStatus,
 } from '../controllers/task.controller';
 import { authenticate, requireRole } from '../middleware/auth';
-import { validateBody, validateParams } from '../middleware/validate';
+import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
   addDependencySchema,
   assignTaskUserSchema,
   createTaskSchema,
+  listTasksQuerySchema,
   projectTasksParamSchema,
   taskAssigneeParamsSchema,
   taskDependencyParamsSchema,
@@ -44,6 +46,7 @@ projectTaskRoutes.get(
 const taskRoutes = Router();
 
 taskRoutes.use(authenticate);
+taskRoutes.get('/', validateQuery(listTasksQuerySchema), listTasks);
 taskRoutes.get('/:id', validateParams(taskIdParamSchema), getTaskById);
 taskRoutes.put(
   '/:id',
