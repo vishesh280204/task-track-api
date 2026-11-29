@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { Alert } from '../models/Alert';
 import { IProject } from '../models/Project';
 import { ITask, Task } from '../models/Task';
 import { TaskAssignment } from '../models/TaskAssignment';
@@ -417,7 +418,9 @@ export async function applyTaskFieldUpdates(
     task.priority = input.priority;
   }
 
-  if (input.dueDate !== undefined && !areDatesEqual(task.dueDate ?? null, input.dueDate)) {
+  const dueDateChanged =
+    input.dueDate !== undefined && !areDatesEqual(task.dueDate ?? null, input.dueDate);
+  if (dueDateChanged) {
     historyChanges.push({
       taskId: task._id,
       userId: actorId,
@@ -426,11 +429,16 @@ export async function applyTaskFieldUpdates(
       oldValue: task.dueDate ?? null,
       newValue: input.dueDate,
     });
-    task.dueDate = input.dueDate;
+    task.dueDate = input.dueDate ?? null;
   }
 
   await task.save();
   await recordHistoryEntries(historyChanges);
+
+  // Changing dueDate re-triggers overdue alerts (including previously dismissed ones).
+  if (dueDateChanged) {
+    await Alert.deleteMany({ task: task._id });
+  }
 }
 
 /**
@@ -508,8 +516,7 @@ export async function transitionTaskStatus(
 }
 
 /**
- * Deletes a task (manager-only) and cleans up dependency and assignment links.
- * Alerts cleanup will be wired in Module 11.
+ * Deletes a task (manager-only) and cleans up dependency, assignment, and alert links.
  */
 export async function deleteTask(taskId: string): Promise<void> {
   const task = await Task.findById(taskId);
@@ -520,6 +527,7 @@ export async function deleteTask(taskId: string): Promise<void> {
   await Promise.all([
     TaskDependency.deleteMany({ $or: [{ task: task._id }, { blockedBy: task._id }] }),
     TaskAssignment.deleteMany({ task: task._id }),
+    Alert.deleteMany({ task: task._id }),
     Task.deleteOne({ _id: task._id }),
   ]);
 }
@@ -707,7 +715,10 @@ export async function unassignUserFromTaskDocument(
     throw AppError.notFound('User is not assigned to this task');
   }
 
-  const targetUser = await User.findById(targetUserId).select('name email');
+  const [targetUser] = await Promise.all([
+    User.findById(targetUserId).select('name email'),
+    Alert.deleteMany({ task: task._id, user: targetUserId }),
+  ]);
   await recordHistoryEntry({
     taskId: task._id,
     userId: actorId,
